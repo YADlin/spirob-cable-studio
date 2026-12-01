@@ -192,3 +192,46 @@ class CampaignRunner:
             message='Journey complete — starting cable lengths reached; all poses retained' if self.plan.get('return_to_start') else 'Journey complete — all poses retained'
             self.update('complete',message)
         else:self.update('next','Saved; preparing the next waypoint')
+
+
+class TransientRecorder:
+    """Every camera frame and encoder sample of one campaign move (for fitting damping).
+
+    Fed from the Lab's video reader on the GUI thread (every packet, ~poll_hz). Purely
+    passive: it never sends a command, never blocks acquisition and never aborts the
+    campaign. The window runs from just before the command to travel + settle + post_s;
+    the slow return to the campaign start is not recorded. Bounded per move.
+    """
+    def __init__(self, max_bytes=32*1048576, pre_s=.3, post_s=1.):
+        self.max_bytes=int(max_bytes);self.pre_s=float(pre_s);self.post_s=float(post_s)
+        self.active=False;self.index=None
+
+    def start(self, index, pose, sent_t):
+        self.active=pose.get('role')!='return' and sent_t is not None
+        self.index=index;self.sent_t=sent_t
+        self.frames=[];self.motor={};self.bytes=0;self.truncated=False;self.seen=set();self.rest=None
+        if self.active:
+            self.t0=sent_t-self.pre_s
+            self.t1=sent_t+pose['travel_s']+pose['settle_s']+self.post_s
+
+    def add(self, item):
+        if not self.active:return
+        import base64
+        packet=item['packet'];t=packet.get('t_s')
+        if packet.get('rest_lengths_mm') is not None:self.rest=list(packet['rest_lengths_mm'])
+        for r in packet.get('motor',()):
+            if self.t0-1<=r['t_s']<=self.t1+1:self.motor[(r['axis'],r['t_s'])]=dict(r)
+        if t is None or not self.t0<=t<=self.t1 or packet.get('frame_index') in self.seen or 'image_b64' not in packet:return
+        jpeg=base64.b64decode(packet['image_b64'])
+        if self.bytes+len(jpeg)>self.max_bytes:self.truncated=True;return
+        self.seen.add(packet['frame_index']);self.bytes+=len(jpeg)
+        self.frames.append(dict(frame_index=int(packet['frame_index']),t_s=float(t),jpeg=jpeg))
+
+    def finish(self, index):
+        """The recorded move for pose `index`, or None if nothing was recorded."""
+        if not self.active or index!=self.index:return None
+        self.active=False
+        frames=sorted(self.frames,key=lambda f:f['t_s'])
+        return dict(index=index,sent_t_s=self.sent_t,window_s=[self.t0,self.t1],frames=frames,
+                    motor=sorted(self.motor.values(),key=lambda r:(r['t_s'],r['axis'])),rest_lengths_mm=self.rest,
+                    truncated=self.truncated,complete=bool(frames) and frames[-1]['t_s']>=self.t1-.5)

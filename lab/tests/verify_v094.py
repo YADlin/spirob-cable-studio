@@ -13,7 +13,7 @@ from campaign import expand_plan
 from campaign_storage import CampaignStore
 from campaign_surface import set_cable_kp
 from joint_fit import fit_joints,export_xml,render_overlays,JointFitCancelled,effective_observation
-from dot_tracking import LINK_IDS
+from dot_tracking import link_ids_for
 from interface import Window,QApplication,recorded_packet
 from spirob_analysis.fitting import predict
 from spirob_analysis.model import SpiRobModel
@@ -26,6 +26,7 @@ def recorded(step):
     return dict(packet=recorded_packet(cfg,step),parameters=copy.deepcopy(engine.p),d2=engine.d2,setup=engine.setup(),
                 observed=None,displayed_age_s=0.,recorded_demo=True,message='synthetic')
 truth_model=SpiRobModel(XML);set_cable_kp(truth_model,2.5e5)
+LINK_IDS=link_ids_for(truth_model)      # follows the model's element count
 TRUE_R,TRUE_G,TRUE_O=.9,np.array([.78,.88]),np.array([1.,-.5])
 app=QApplication.instance() or QApplication([])
 with tempfile.TemporaryDirectory() as td:
@@ -39,7 +40,7 @@ with tempfile.TemporaryDirectory() as td:
     for i,D in enumerate(Ds):
         enc=np.array([D/2,-D/2])
         # Truth follows the rig: the pulling cable delivers gain·travel+offset, the paid-out cable stays slack.
-        o=dict(displacement_mm=enc.tolist(),landmark_ids=LINK_IDS,landmark_mode='centres',tail_distance_px=[0.]*20,points_px=[[0,0]]*20)
+        o=dict(displacement_mm=enc.tolist(),landmark_ids=LINK_IDS,landmark_mode='centres',tail_distance_px=[0.]*len(LINK_IDS),points_px=[[0,0]]*len(LINK_IDS))
         o=effective_observation(o,dict(transmission=dict(gain=TRUE_G,offset_mm=TRUE_O,slack_antagonist=True)))
         pts=predict(truth_model,o,dict(params,k2=.18,stiffness_ratio=TRUE_R,difference_offset_mm=0.,mean_offset_mm=0.))[0]
         o.update(displacement_mm=enc.tolist(),points_px=pts.tolist());store.set_observation(i,o,'synthetic')

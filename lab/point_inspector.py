@@ -50,7 +50,7 @@ class PointInspector(QDialog):
         self.fit_button=QPushButton('Fit view');self.fit_button.clicked.connect(self.fit_view);tools.addWidget(self.fit_button)
         self.place_button=QPushButton('Place selected');self.place_button.clicked.connect(self.begin_placement);tools.addWidget(self.place_button)
         self.dots_button=QPushButton('Auto-place marker dots');self.dots_button.clicked.connect(lambda:self.auto_place_dots())
-        self.dots_button.setToolTip('Find the black dot at each element centre and place link_002…link_021 (Element centres mode). Edit any point afterwards.')
+        self.dots_button.setToolTip('Find the black dot at each element centre and place link_002…tip element (Element centres mode). Edit any point afterwards.')
         tools.addWidget(self.dots_button);self.dot_base=None
         tools.addStretch()
         self.save_button=QPushButton('Save image + table…');tools.addWidget(self.save_button);self.save_button.clicked.connect(self.save)

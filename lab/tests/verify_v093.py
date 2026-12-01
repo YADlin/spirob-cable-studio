@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));os.chdir(R
 import cv2,mujoco
 from PIL import Image
 from spirob_analysis.model import SpiRobModel
-from dot_tracking import measure_dots,expected_spacing_px,LINK_IDS,DotTracker,detect_dots
+from dot_tracking import measure_dots,expected_spacing_px,link_ids_for,DotTracker,detect_dots
 
 XML='model/spirob_robot.xml'
 
@@ -46,7 +46,7 @@ print('PASS corrected XML: robot_base z=0.09 m, horizontal bending plane, gravit
 
 # 2. Dot measurement across the full ±70 mm range, missing dots and scale error.
 M=SpiRobModel(XML);M.m.actuator_gainprm[:,0]=2.5e5;M.m.actuator_biasprm[:,1]=-2.5e5;M.kp[:]=2.5e5
-M.set_stiffness_profile(.915);sp=expected_spacing_px(M,4178.)
+M.set_stiffness_profile(.915);sp=expected_spacing_px(M,4178.);LINK_IDS=link_ids_for(M)
 for D in range(-70,71,20):
     for ppm,drop in ((4178.,()),(3800.,()),(4500.,()),(4178.,(8,13))):
         img,cent=render(M,D,ppm=ppm,seed=D+500,drop=drop)

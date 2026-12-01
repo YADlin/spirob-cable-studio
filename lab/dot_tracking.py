@@ -8,13 +8,25 @@ Marking convention (NYK, 22 Oct 2026):
   * link_001 (fixed base element): two dots along the body axis,
   * link_002 … link_021: one dot at each element centre,
   * link_021 (tip element) may carry a second dot near its end; it is ignored.
-Measured points are reported as landmark_mode='centres' with ids link_002…link_021,
-which the Lab already compares with the midpoints between model joints.
+Measured points are reported as landmark_mode='centres' with ids link_002…link_N
+(N = number of model joints), which the Lab compares with the midpoints between model
+joints. The element count follows the model: the 1 Dec 2026 composite print has 19 joints
+(link_002…link_019); the earlier print had 21 (link_002…link_021).
 """
 import numpy as np
 import cv2
 
-LINK_IDS = [f'link_{i:03d}' for i in range(2, 22)]
+LINK_IDS = [f'link_{i:03d}' for i in range(2, 22)]   # the 21-joint print; prefer link_ids_for(model)
+
+
+def link_ids(count):
+    """Element-centre ids link_002 … for `count` free elements."""
+    return [f'link_{i:03d}' for i in range(2, count + 2)]
+
+
+def link_ids_for(model):
+    """Element-centre ids of a SpiRobModel: link_002 … link_N."""
+    return link_ids(len(model.names) - 1)
 
 
 def detect_dots(rgb, min_area=8, max_area=260, contrast=None, white=None):
@@ -51,8 +63,8 @@ def detect_dots(rgb, min_area=8, max_area=260, contrast=None, white=None):
 
 
 def expected_spacing_px(model, pixels_per_m):
-    """Image distance between consecutive element centres (link_002 → link_021) at rest."""
-    centres = model.landmark_points(LINK_IDS, 'centres')
+    """Image distance between consecutive element centres (link_002 → link_N) at rest."""
+    centres = model.landmark_points(link_ids_for(model), 'centres')
     return np.linalg.norm(np.diff(centres, axis=0), axis=1) * pixels_per_m
 
 
@@ -61,7 +73,7 @@ def _rotate(v, angle):
     return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1]])
 
 
-def _grow(points, start, direction, spacing, first_gap, max_missing, weak=None):
+def _grow(points, start, direction, spacing, first_gap, max_missing, weak=None, ids_all=None):
     """Walk from the base along the chain, predicting each next element centre.
 
     gaps[k] = expected image distance from element k−1 to element k (k=0: from
@@ -69,15 +81,16 @@ def _grow(points, start, direction, spacing, first_gap, max_missing, weak=None):
     max_missing times; the prediction then spans the summed gaps.
     """
     gaps = np.r_[first_gap, spacing]
+    ids_all = link_ids(len(spacing) + 1) if ids_all is None else ids_all
     weak = np.zeros(len(points), bool) if weak is None else np.asarray(weak, bool)
     used = np.zeros(len(points), bool)
     chain, ids, missing = [], [], 0
     last, d, turn = np.asarray(start, float), direction / np.linalg.norm(direction), 0.
     k = 0
-    while k < len(LINK_IDS):
+    while k < len(ids_all):
         found = None
         for skip in range(0, max_missing - missing + 1):
-            if k + skip >= len(LINK_IDS):
+            if k + skip >= len(ids_all):
                 break
             span = gaps[k:k + skip + 1]
             gap = float(span.sum())
@@ -105,7 +118,7 @@ def _grow(points, start, direction, spacing, first_gap, max_missing, weak=None):
         new_d = (p - last) / np.linalg.norm(p - last)
         if chain:
             turn = .5 * turn + .5 * np.arctan2(d[0] * new_d[1] - d[1] * new_d[0], d @ new_d) / (skip + 1)
-        chain.append(p.tolist()); ids.append(LINK_IDS[k]); used[j] = True
+        chain.append(p.tolist()); ids.append(ids_all[k]); used[j] = True
         last, d = p, new_d
         k += 1
     return chain, ids, missing, used
@@ -140,6 +153,7 @@ def measure_dots(rgb, spacing_px, base_hint=None, min_links=12, max_missing=2):
     if len(points) < min_links + 2:
         raise ValueError(f'Only {len(points)} marker dots visible; need at least {min_links + 2}.')
     spacing = np.asarray(spacing_px, float)
+    ids_all = link_ids(len(spacing) + 1)
     best = None
     for i, j in find_base_pairs(strong, base_hint):
         for a, b in ((i, j), (j, i)):          # b = the base dot nearer link_002
@@ -147,7 +161,8 @@ def measure_dots(rgb, spacing_px, base_hint=None, min_links=12, max_missing=2):
             # link_002 centre lies ~1–5 base-pair spacings beyond the base pair
             for factor in (2., 3.5, 5.):
                 chain, ids, missing, used = _grow(points, strong[b, :2], direction,
-                                                  spacing, factor * np.linalg.norm(direction), max_missing, weak)
+                                                  spacing, factor * np.linalg.norm(direction), max_missing, weak,
+                                                  ids_all)
                 score = (len(ids), -missing)
                 if best is None or score > best[0]:
                     best = (score, chain, ids, missing, used, (a, b))
@@ -166,7 +181,7 @@ def measure_dots(rgb, spacing_px, base_hint=None, min_links=12, max_missing=2):
                 tail_distance_px=tails.tolist(), curve_px=curve.tolist(),
                 visible_arc_px=float(seg.sum()), image_shape=list(rgb.shape[:2]),
                 measurement_mode='marker_dots', measurement_source='marker dots (automatic)',
-                base_dots_px=base.tolist(), missing_links=[n for n in LINK_IDS if n not in ids],
+                base_dots_px=base.tolist(), missing_links=[n for n in ids_all if n not in ids],
                 missing_count=int(missing), unused_dots=int((~used[:len(strong)]).sum()) - 2,
                 faint_used=int((used & weak).sum()))
 

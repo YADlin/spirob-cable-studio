@@ -612,7 +612,7 @@ class Window(QMainWindow):
         self.analysis_mode_box.setCurrentIndex(int(self.analysis_mode=='manual'));form.addWidget(self.analysis_mode_box)
         self.analysis_mode_box.currentIndexChanged.connect(self.change_analysis_mode)
         self.dots_box=QCheckBox('Marker dots — one black dot per element (E1)')
-        self.dots_box.setToolTip('Image estimation reads the black dot at each element centre (link_002…link_021) instead of the silhouette. Base element: two dots.')
+        self.dots_box.setToolTip('Image estimation reads the black dot at each element centre (link_002…tip element) instead of the silhouette. Base element: two dots.')
         self.dots_box.setChecked(self.config.get('vision_method')=='dots');form.addWidget(self.dots_box)
         self.dots_box.toggled.connect(self.change_vision_method)
         parameters=QGridLayout();form.addLayout(parameters)
@@ -1134,6 +1134,7 @@ class Window(QMainWindow):
 
     def show_video(self, item):
         self.last_video=item
+        if self.campaign_window:self.campaign_window.on_video(item)
         if self.hold_measured_view():return
         # Keep a recently completed synchronized pair briefly. Otherwise show raw
         # live video, with no old model painted on a different camera frame.

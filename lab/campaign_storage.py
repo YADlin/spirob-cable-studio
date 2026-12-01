@@ -135,6 +135,32 @@ class CampaignStore:
             self.doc['poses'].append(info);self.doc['image_bytes']+=len(jpeg);self.save()
             return info
 
+    def save_transient(self,index,record,budget_mib=1024):
+        """Store one recorded move beside its held pose: frames as received, encoder rows,
+        window. Separate budget from the held-pose images; never recompresses."""
+        with self.lock:
+            pose=self.doc['poses'][index];folder=self.path(pose['path'])/'transient'
+            size=sum(len(f['jpeg']) for f in record['frames'])
+            budget=self.doc.setdefault('transient_budget_bytes',int(budget_mib*1048576))
+            used=self.doc.get('transient_bytes',0)
+            if used+size>budget:raise ValueError('Move-recording budget reached; held poses continue.')
+            if shutil.disk_usage(self.root).free<max(64*1048576,2*size):raise OSError('Disk space reserve reached.')
+            folder.mkdir(parents=True,exist_ok=True)
+            frames=[]
+            for f in record['frames']:
+                name=f"frame_{f['frame_index']:07d}.jpg";atomic(folder/name,f['jpeg'])
+                frames.append(dict(file=name,frame_index=f['frame_index'],t_s=f['t_s'],sha256=digest(f['jpeg'])))
+            meta=dict(kind='spirob_transient_raw',schema=1,pose=index+1,command=copy.deepcopy(pose['command']),
+                sent_t_s=record['sent_t_s'],window_s=record['window_s'],frames=frames,motor=record['motor'],
+                rest_lengths_mm=record.get('rest_lengths_mm'),
+                truncated=record['truncated'],complete=record['complete'],
+                timing='t_s on the Lab packet clock (Pi side); motor rows are per-axis read midpoints, as in the Lab packet.')
+            atomic(folder/'transient_raw.json',encoded(meta))
+            pose['transient']=dict(path=pose['path']+'/transient',frames=len(frames),bytes=size,
+                                   truncated=record['truncated'],complete=record['complete'])
+            self.doc['transient_bytes']=used+size;self.save()
+            return pose['transient']
+
     def load_item(self,index):
         pose=self.doc['poses'][index];folder=self.path(pose['path'])
         jpeg=(folder/'frame.jpg').read_bytes();body=(folder/'snapshot.json').read_bytes()

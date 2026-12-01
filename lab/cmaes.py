@@ -5,6 +5,10 @@ when the objective has kinks: slack/taut cable switching, contact rejection or
 equilibrium branch changes defeat gradient methods. Polish the result with a
 local least-squares step afterwards.
 
+f_batch (optional) evaluates a whole generation at once: it receives an array of shape
+(λ, n) in physical units and returns λ costs. Used by lab/identify for batched GPU
+rollouts; the serial f path is unchanged.
+
 Parameters are searched in normalised coordinates u ∈ [0, 1] per bound; samples
 outside are reflected back, so every evaluated point respects the bounds.
 """
@@ -17,8 +21,13 @@ def _reflect(u):
 
 
 def minimize(f, x0, lower, upper, sigma0=.2, popsize=None, max_evaluations=2000, seed=0,
-             tol=1e-6, callback=None, cancel=None):
-    """Minimise scalar f(x). Returns dict(x, f, evaluations, generations, history)."""
+             tol=1e-6, callback=None, cancel=None, f_batch=None):
+    """Minimise scalar f(x). Returns dict(x, f, evaluations, generations, history, stats).
+
+    stats has one entry per generation: evaluations, best-so-far, generation best and
+    median, and the step size sigma (normalised units)."""
+    if f_batch is not None:
+        f = lambda x: float(f_batch(np.asarray(x, float)[None])[0])
     lo, hi = np.asarray(lower, float), np.asarray(upper, float)
     span = hi - lo
     n = len(lo)
@@ -38,13 +47,18 @@ def minimize(f, x0, lower, upper, sigma0=.2, popsize=None, max_evaluations=2000,
     B, D = np.eye(n), np.ones(n)
     best_x, best_f = lo + m * span, float(f(lo + m * span))
     evals, gen, history, eigen_at = 1, 0, [best_f], 0
+    stats = [dict(evaluations=1, best=best_f, generation_best=best_f, generation_median=best_f, sigma=sigma)]
     while evals + lam <= max_evaluations:
         if cancel is not None and cancel.is_set():
             break
         z = rng.standard_normal((lam, n))
         y = z @ (B * D).T
         u = _reflect(m + sigma * y)
-        fx = np.array([f(lo + ui * span) for ui in u]); evals += lam
+        if f_batch is not None:
+            fx = np.asarray(f_batch(lo + u * span), float)
+        else:
+            fx = np.array([f(lo + ui * span) for ui in u])
+        evals += lam
         order = np.argsort(fx)
         if fx[order[0]] < best_f:
             best_f, best_x = float(fx[order[0]]), lo + u[order[0]] * span
@@ -64,8 +78,10 @@ def minimize(f, x0, lower, upper, sigma0=.2, popsize=None, max_evaluations=2000,
             D2, B = np.linalg.eigh(C)
             D = np.sqrt(np.clip(D2, 1e-20, None))
         history.append(best_f)
+        stats.append(dict(evaluations=evals, best=best_f, generation_best=float(fx[order[0]]),
+                          generation_median=float(np.median(fx)), sigma=float(sigma)))
         if callback:
             callback(evals, max_evaluations, best_f)
         if sigma * D.max() < tol or (len(history) > 30 and abs(history[-30] - history[-1]) < tol * max(1., abs(history[-1]))):
             break
-    return dict(x=best_x, f=best_f, evaluations=evals, generations=gen, history=history)
+    return dict(x=best_x, f=best_f, evaluations=evals, generations=gen, history=history, stats=stats)
