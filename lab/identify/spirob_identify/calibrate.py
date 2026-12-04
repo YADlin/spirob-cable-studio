@@ -115,8 +115,24 @@ def model_rest_landmarks(xml):
     return dict(zip(names, plane.project_mm(xyz)))
 
 
+def rest_points_from_image(rest_image, K, dist, H_board, xml, line_hint):
+    """Rest joints from the black TPU centre strip, with arc length in true board mm."""
+    from .lab import LAB  # noqa: F401  (puts the Lab on sys.path)
+    from centreline import measure_centreline
+    rgb = cv2.cvtColor(cv2.imread(str(rest_image)), cv2.COLOR_BGR2RGB)
+    model = model_rest_landmarks(xml)
+    ids = list(model)
+    xy = np.array([model[n] for n in ids])
+    arcs = np.r_[0., np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    to_mm = lambda px: apply_h(H_board, undistort_px(px, K, dist))
+    r = measure_centreline(rgb, np.asarray(line_hint, float), arcs, ids, to_mm)
+    return dict(zip(r['landmark_ids'], r['points_px'])), dict(
+        start_px=r['line_start_px'], line_length_mm=r['line_length_mm'], expected_line_mm=r['expected_line_mm'],
+        joints=len(r['landmark_ids']))
+
+
 def calibrate(board_images, pattern, square_mm, plane_image, rest_px, xml, ruler=None, image_size=None,
-              min_views=10, provenance=None):
+              min_views=10, provenance=None, rest_image=None, line_hint=None):
     sizes, views, used, rejected = set(), [], [], []
     for path in board_images:
         img = cv2.imread(str(path))
@@ -142,9 +158,16 @@ def calibrate(board_images, pattern, square_mm, plane_image, rest_px, xml, ruler
     if corners is None:
         raise ValueError('Board not found in the plane photo.')
     H_board, plane_rms = plane_homography(corners, K, dist, pattern, square_mm)
-    return finish(K, dist, H_board, rest_px, xml, size, ruler, dict(
+    line = None
+    if rest_image is not None:
+        rest_px, line = rest_points_from_image(rest_image, K, dist, H_board, xml, line_hint)
+    out = finish(K, dist, H_board, rest_px, xml, size, ruler, dict(
         lens=dict(views=len(views), rms_px=rms, per_view_rms_px=per, used=used, rejected=rejected),
         plane=dict(image=str(plane_image), homography_rms_mm=plane_rms), **(provenance or {})))
+    if line:
+        # The Lab's centreline.py reads this: where the strip starts, and a length check of the plane.
+        out['centreline'] = dict(line, rest_image=str(rest_image))
+    return out
 
 
 def finish(K, dist, H_board, rest_px, xml, size, ruler=None, diagnostics=None):
@@ -186,6 +209,11 @@ def summary(cal):
     r = cal['rest_fit']
     lines.append(f"Rest landmarks: {len(r['landmarks'])}, RMS {r['rms_mm']:.2f} mm, worst {max(r['residual_mm']):.2f} mm"
                  + (' (mirror image)' if r['reflection'] else ''))
+    if 'centreline' in cal:
+        c = cal['centreline']
+        lines.append(f"Centre strip at rest: {c['line_length_mm']:.1f} mm measured, {c['expected_line_mm']:.1f} mm expected "
+                     f"({100 * (c['line_length_mm'] / c['expected_line_mm'] - 1):+.1f} %), starts at "
+                     f"({c['start_px'][0]:.0f}, {c['start_px'][1]:.0f}) px")
     if 'ruler_check' in cal:
         rc = cal['ruler_check']
         lines.append(f"Ruler: {rc['measured_mm']:.2f} mm for {rc['true_mm']:.2f} mm ({rc['error_percent']:+.2f} %)")

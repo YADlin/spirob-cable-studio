@@ -95,6 +95,13 @@ def markdown(path, doc):
     L += ['', f"CPU cross-check of the fitted XML: max landmark difference {doc['cpu_check']['max_mm']:.4f} mm "
               f"over {doc['cpu_check']['poses']} held poses ({'PASS' if doc['cpu_check']['pass'] else 'FAIL'}, gate 0.5 mm).",
           '', '## Parameters', '', 'See parameters.csv.']
+    if doc.get('agreement'):
+        a = doc['agreement']
+        L += ['', f"## Agreement on the validation campaign: {'GOOD' if a['good'] else 'NOT YET'}", '',
+              '| check | value | target | |', '|---|---|---|---|']
+        for r in a['checks']:
+            v = '—' if r['value'] is None else f"{r['value']:.2f}"
+            L.append(f"| {r['check']} | {v} | ≤ {r['target']:g} | {'' if r['passed'] is None else ('pass' if r['passed'] else 'FAIL')} |")
     if doc.get('warnings'):
         L += ['', '## Warnings', ''] + [f'- {w}' for w in doc['warnings']]
     Path(path).write_text('\n'.join(L) + '\n')

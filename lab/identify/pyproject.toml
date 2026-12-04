@@ -13,6 +13,7 @@ dependencies = [
   "Pillow==12.3.0",
   "matplotlib==3.11.1",
   "opencv-python-headless==5.0.0.93",
+  "scikit-image==0.26.0",
 ]
 
 [dependency-groups]

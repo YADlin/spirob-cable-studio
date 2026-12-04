@@ -20,15 +20,46 @@ uv sync
 Same physics versions as spirob-mjlab (mujoco 3.8.1, mujoco-warp 3.8.1, warp 1.14.0), so
 the fitted XML behaves the same in the RL environment. The Lab itself keeps mujoco 3.3.7.
 
+## Joints without markers: the black centre strip
+
+The 1 Dec 2026 print has a continuous black TPU strip down the middle of the white PLA
+elements. `lab/centreline.py` follows it and places each joint at its fixed arc length (the
+strip does not stretch: 233–236 mm measured against 235 mm in the model). On the 16 held
+poses of 1 Dec 2026 it lands a median 1.2 px (0.8 mm) from the hand-placed joints, tip
+included. The Lab uses it for held poses (**Measure centre line**) and recorded moves.
+
+## Safe motion and the plans (from MuJoCo)
+
+```bash
+uv run python -m spirob_identify motion-plan --profile-from <campaign>/joint_fit.json --out ../plans/<date>
+```
+
+One cable is shortened slowly in simulation with the other slack. The safe travel is where a
+joint first reaches 90 % of its closing angle, or the links touch, minus 2 mm, the smallest over
+the XML prior, ±2 %/joint stiffness tilts and any measured profile. On 4 Dec 2026: **24 mm per
+cable** (limits 26–37 mm; 35 mm was run on 1 Dec without harm). The antagonist is paid out by the
+length its path takes (equal to the pull within 0.001 mm on this symmetric body) + 3 mm, so the
+two inextensible lines never pull against each other. It writes `plan_shared_D.json`,
+`plan_single_cable.json` and `plan_validation.json` for **Campaign → Load plan…**.
+Re-run it with `--profile-from` a stage-A `fit_report.json` once the real profile is fitted.
+
+## Good agreement (validation campaign)
+
+Landmark RMSE ≤ 2 mm, tip RMSE ≤ 4 mm, worst held pose ≤ 5 mm, moves RMSE ≤ 3 mm, and
+validation/fit RMSE ≤ 1.3 (`fit.AGREEMENT`). Every fit report ends with GOOD or NOT YET.
+
 ## Before a camera-based fit: 720p calibration (on the rig, no motion)
 
-1. Print a checkerboard (e.g. 9×6 inner corners, 15 mm squares) and glue it flat on card.
+Guided photos: `lab/calibration_capture.py` (camera only; see its docstring). Board:
+`lab/calibration/checkerboard_9x6_25mm_A4.pdf`, printed at 100 %.
+
+1. Print the checkerboard (9×6 inner corners, 25 mm squares) and glue it flat on card.
 2. Take 15–30 photos at 1280×720 from the Lab camera with the board held at different
    angles and positions, covering the **corners and edges** of the image (the distortion
    is extrapolated wherever the board never went).
 3. One photo with the board lying flat **at the height of the marker dots**.
-4. A pose with both cables at rest and manual joint points (a Lab campaign pose, or a
-   JSON of `{"j_002": [x, y], ..., "tip": [x, y]}`), same camera placement.
+4. A photo of the robot straight at rest (`--rest-image`: joints from the black strip), or a
+   campaign pose with manual joint points, or a JSON of points; same camera placement.
 5. Optionally a ruler in the plane: two pixel points and the true distance.
 
 ```bash

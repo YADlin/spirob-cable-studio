@@ -1,4 +1,4 @@
-"""Recorded moves end to end with synthetic marker-dot frames; no hardware.
+"""Recorded moves end to end with synthetic frames of the black-strip print; no hardware.
 
 Packets like the Lab's video reader receives (frame + per-axis encoder rows on one
 clock) are fed to the TransientRecorder during a move, stored beside the held pose,
@@ -17,7 +17,7 @@ from analysis import Comparator
 from campaign import expand_plan, TransientRecorder
 from campaign_storage import CampaignStore
 from campaign_transients import measure_transients
-from dot_tracking import link_ids_for
+from centreline import START_TO_J002_MM
 from interface import QApplication, recorded_packet
 from spirob_analysis.model import SpiRobModel
 
@@ -26,25 +26,33 @@ cfg = json.loads(Path('config.json').read_text()); cfg['model'] = XML
 fit = json.loads(Path('calibration/new_model_initial.json').read_text())
 engine = Comparator(cfg, fit)
 PPM = engine.p['pixels_per_m']
+T0 = np.array([120., 540.])
+ROT = np.array([[0., 1.], [-1., 0.]])        # robot drawn pointing across the 1920 px width so it fits
 M = SpiRobModel(XML)
-IDS = link_ids_for(M)
+IDS = list(M.names[1:]) + ['tip']
+M.equilibrium(M.controls([0., 0.]), k2=.18)
+_J = np.vstack([M.base_point(), M.joint_curve()]) @ ROT.T * PPM + T0
+cfg['centreline'] = dict(start_px=(_J[1] - (_J[1] - _J[0]) / np.linalg.norm(_J[1] - _J[0]) * START_TO_J002_MM / 1000 * PPM).tolist())
 app = QApplication.instance() or QApplication([])
 
 
-def render(disp, seed=0, T=(960., 80.)):
-    """White elements on a brown board with a black dot at each element centre (as on the rig)."""
+def render(disp, seed=0, T=T0):
+    """White elements on a grey board with the black TPU strip down the middle (1 Dec 2026 print)."""
     rng = np.random.default_rng(seed)
     M.equilibrium(M.controls(disp), k2=.18)
-    J = np.vstack([M.base_point(), M.joint_curve()]) * PPM + np.array(T)
+    J = np.vstack([M.base_point(), M.joint_curve()]) @ ROT.T * PPM + np.array(T)
     img = np.clip(np.full((1080, 1920, 3), (120, 95, 70), float) + rng.normal(0, 5, (1080, 1920, 3)), 0, 255).astype(np.uint8)
     widths = np.linspace(110, 30, len(J) - 1)
     for k, (p, q) in enumerate(zip(J[:-1], J[1:])):
         cv2.line(img, tuple(np.round(p).astype(int)), tuple(np.round(q).astype(int)), (195, 200, 205), int(widths[k]))
-    centres = (J[1:-1] + J[2:]) / 2
-    for p in centres:
-        cv2.circle(img, tuple(np.round(p).astype(int)), 4, (15, 15, 15), -1)
-    for f in (.3, .62):
-        cv2.circle(img, tuple(np.round(J[0] + f * (J[1] - J[0])).astype(int)), 4, (15, 15, 15), -1)
+    # The strip starts START_TO_J002_MM before j_002, inside the clamp, and ends at the tip.
+    u = (J[1] - J[0]) / np.linalg.norm(J[1] - J[0])
+    start = J[1] - u * START_TO_J002_MM / 1000 * PPM
+    strip = np.vstack([start, J[1:]])
+    clamp = np.round(start - u * 25).astype(int)                   # white clamp around the strip's top end
+    cv2.rectangle(img, tuple(clamp - 70), tuple(clamp + np.array([70, 35])), (235, 235, 235), -1)
+    cv2.polylines(img, [np.round(strip * 8).astype(np.int32)], False, (10, 10, 10), 3, cv2.LINE_AA, shift=3)
+    centres = J[1:]                                     # j_002 … tip
     ok, jpeg = cv2.imencode('.jpg', cv2.cvtColor(cv2.GaussianBlur(img, (3, 3), 0), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
     return jpeg.tobytes(), centres
 
@@ -115,16 +123,17 @@ with tempfile.TemporaryDirectory() as td:
     rows = measure_transients(store)
     doc = json.loads((store.root / 'poses/0001/transient.json').read_text())
     assert rows[0]['measured'] == len(record['frames']) and not doc['failures'], doc['failures'][:3]
-    worst = 0.
+    errs = []
     for fr in doc['frames']:
         cent = truth[fr['frame_index']]
         for name, p in zip(fr['landmark_ids'], fr['points_px']):
-            worst = max(worst, float(np.linalg.norm(np.asarray(p) - cent[IDS.index(name)])))
+            errs.append(float(np.linalg.norm(np.asarray(p) - cent[IDS.index(name)])))
         assert np.allclose(fr['displacement_mm'], D_at(fr['t_s']), atol=.25), (fr['t_s'], fr['displacement_mm'])
-    assert worst < 1.5, worst
+    worst, med = max(errs), float(np.median(errs))
+    assert med < 1. and worst < 3., (med, worst)        # 3 px = 0.7 mm here; smoothing rounds the strip's corners
     d = np.array([m['displacement_mm'] for m in doc['motor']])
     assert len(d) > 40 and np.all(np.diff(d[:, 1]) >= -1e-9)
-    print(f"PASS measurement: {len(doc['frames'])} frames, dots within {worst:.2f} px of truth, "
+    print(f"PASS measurement: {len(doc['frames'])} frames, centre-line joints median {med:.2f} px, worst {worst:.2f} px from truth, "
           f"encoder displacement matches the move within 0.25 mm (axis skew removed)", flush=True)
     if keep:
         print('Campaign kept at', store.root)

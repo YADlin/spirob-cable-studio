@@ -91,3 +91,30 @@ def test_wrong_image_size_is_refused(photos):
     d, paths, *_ = photos
     with pytest.raises(ValueError, match='expected 1920x1080'):
         calibrate(paths, PATTERN, SQUARE, d / 'plane.png', {}, DEFAULT_XML, image_size=(1920, 1080))
+
+
+def test_rest_pose_from_the_black_strip(photos):
+    """Rest joints measured on a rendered photo of the straight robot (no clicked points)."""
+    import spirob_identify.lab  # noqa: F401  (Lab on sys.path)
+    from centreline import START_TO_J002_MM as START_TO_J002_MM_FOR_TEST
+    d, paths, plane_r, plane_t = photos
+    model = model_rest_landmarks(DEFAULT_XML)
+    Rm = np.array([[0., -1.], [1., 0.]]); tm = np.array([40., 40.])
+    xy = np.array([(np.asarray(v) - tm) @ Rm for v in model.values()])         # board mm, j_002 … tip
+    u = (xy[1] - xy[0]) / np.linalg.norm(xy[1] - xy[0])
+    start = xy[0] - u * START_TO_J002_MM_FOR_TEST
+    dense = np.vstack([np.linspace(a, b, 40, endpoint=False) for a, b in zip(np.vstack([start, xy[:-1]]), xy)] + [xy[-1:]])
+    img = np.full((H, W, 3), 125, np.uint8)
+    body = project(np.vstack([start - u * 15, dense]), plane_r, plane_t)
+    cv2.polylines(img, [np.round(body).astype(np.int32)], False, (235, 235, 235), 34)
+    cv2.polylines(img, [np.round(project(dense, plane_r, plane_t) * 8).astype(np.int32)], False, (12, 12, 12), 2,
+                  cv2.LINE_AA, shift=3)
+    path = d / 'rest.png'; cv2.imwrite(str(path), img)
+    hint = project(np.array([start]), plane_r, plane_t)[0]
+    cal = calibrate(paths, PATTERN, SQUARE, d / 'plane.png', None, DEFAULT_XML, image_size=(W, H),
+                    rest_image=path, line_hint=hint + [3., -4.])
+    print(summary(cal))
+    assert cal['rest_fit']['rms_mm'] < .4 and len(cal['rest_fit']['landmarks']) >= 18
+    c = cal['centreline']
+    assert abs(c['line_length_mm'] / c['expected_line_mm'] - 1) < .01
+    assert np.linalg.norm(np.asarray(c['start_px']) - hint) < 3

@@ -62,8 +62,12 @@ class CampaignWindow(QDialog):
         self.next_button=QPushButton('Review next unfinished');self.next_button.clicked.connect(self.next_unfinished);controls.addWidget(self.next_button)
         self.exclude_button=QPushButton('Exclude / include selected');self.exclude_button.clicked.connect(self.exclude);controls.addWidget(self.exclude_button)
         self.dots_button=QPushButton('Measure marker dots');self.dots_button.clicked.connect(self.measure_dots);controls.addWidget(self.dots_button)
+        self.line_button=QPushButton('Measure centre line');self.line_button.clicked.connect(self.measure_line)
+        self.line_button.setToolTip('Joints from the black TPU centre strip (no markers) on every held-pose photo. '
+            'Poses with your points keep them unless "Replace my points" is ticked; centreline.json is saved beside them.')
+        controls.addWidget(self.line_button)
         self.moves_button=QPushButton('Measure recorded moves');self.moves_button.clicked.connect(self.measure_moves)
-        self.moves_button.setToolTip('Marker dots on every frame of the recorded moves -> poses/NNNN/transient.json for lab/identify (damping). No hardware.')
+        self.moves_button.setToolTip('Joints from the black centre strip on every frame of the recorded moves -> poses/NNNN/transient.json for lab/identify (damping). No hardware.')
         controls.addWidget(self.moves_button)
         self.dots_replace=QCheckBox('Replace my points');self.dots_replace.setToolTip('Off: poses with manual points keep them; dots are saved beside them (dots.json) and compared in dots_summary.csv.');controls.addWidget(self.dots_replace)
         self.poses=QTableWidget(0,5);self.poses.setHorizontalHeaderLabels(['Pose / image','Label','State','L₁, L₂ targets','Details'])
@@ -447,6 +451,22 @@ class CampaignWindow(QDialog):
             try:
                 from campaign_dots import measure_campaign_dots
                 self.messages.put(('dots',measure_campaign_dots(store,replace,progress,self.cancel)))
+            except Exception as exc:self.messages.put(('error',str(exc)))
+        self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+
+    def measure_line(self):
+        if self.quiescing or not self.store or self.active or self.busy:return
+        self.busy=True;self.cancel.clear();self.set_status('Measuring the black centre strip on saved photos; no hardware is used.')
+        store,replace=self.store,self.dots_replace.isChecked()
+        def progress(n,total,stage):self.messages.put(('progress',f'{stage}: {n}/{total}'))
+        def work():
+            try:
+                from centreline import measure_campaign_centreline
+                rows=measure_campaign_centreline(store,replace,progress,self.cancel)
+                ok=[r for r in rows if r.get('joints')];cmp=[r['median_px'] for r in rows if r.get('median_px') is not None]
+                self.messages.put(('moves',f'Centre line: {len(ok)}/{len(rows)} poses measured'+
+                    (f'; median distance to your joints {np.median(cmp):.1f} px over {len(cmp)} poses' if cmp else '')+
+                    '. Review centreline_overlay.jpg in each pose folder and centreline_summary.csv.'))
             except Exception as exc:self.messages.put(('error',str(exc)))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
 

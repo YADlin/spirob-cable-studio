@@ -1,0 +1,393 @@
+{
+  "rows": [
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 0.05,
+      "s2": 0.05,
+      "steps": 1,
+      "label": "Initial rest reference"
+    },
+    {
+      "mode": "Both cables",
+      "x": 255.989,
+      "y": 247.0,
+      "s1": 5.0,
+      "s2": 2.505,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 3.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 258.957,
+      "y": 244.0,
+      "s1": 4.947,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 6.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 261.904,
+      "y": 241.0,
+      "s1": 4.912,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 9.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 264.83,
+      "y": 238.0,
+      "s1": 4.877,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 12.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 267.736,
+      "y": 235.0,
+      "s1": 4.843,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 15.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 270.621,
+      "y": 232.0,
+      "s1": 4.809,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 18.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 273.486,
+      "y": 229.0,
+      "s1": 4.775,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 21.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 276.332,
+      "y": 226.0,
+      "s1": 4.743,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 24.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 273.486,
+      "y": 229.0,
+      "s1": 4.743,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 21.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 270.621,
+      "y": 232.0,
+      "s1": 4.775,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 18.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 267.736,
+      "y": 235.0,
+      "s1": 4.809,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 15.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 264.83,
+      "y": 238.0,
+      "s1": 4.843,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 12.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 261.904,
+      "y": 241.0,
+      "s1": 4.877,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 9.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 258.957,
+      "y": 244.0,
+      "s1": 4.912,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 6.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 255.989,
+      "y": 247.0,
+      "s1": 4.947,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 3.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 5.0,
+      "s2": 2.505,
+      "steps": 1,
+      "label": "Shared sweep, cable 0 pulled 0.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 0.05,
+      "s2": 0.05,
+      "steps": 1,
+      "label": "Rest reference"
+    },
+    {
+      "mode": "Both cables",
+      "x": 247.0,
+      "y": 255.989,
+      "s1": 2.504,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 3.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 244.0,
+      "y": 258.957,
+      "s1": 5.0,
+      "s2": 4.947,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 6.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 241.0,
+      "y": 261.904,
+      "s1": 5.0,
+      "s2": 4.912,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 9.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 238.0,
+      "y": 264.83,
+      "s1": 5.0,
+      "s2": 4.877,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 12.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 235.0,
+      "y": 267.736,
+      "s1": 5.0,
+      "s2": 4.843,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 15.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 232.0,
+      "y": 270.621,
+      "s1": 5.0,
+      "s2": 4.809,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 18.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 229.0,
+      "y": 273.487,
+      "s1": 5.0,
+      "s2": 4.776,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 21.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 226.0,
+      "y": 276.333,
+      "s1": 5.0,
+      "s2": 4.743,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 24.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 229.0,
+      "y": 273.487,
+      "s1": 5.0,
+      "s2": 4.743,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 21.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 232.0,
+      "y": 270.621,
+      "s1": 5.0,
+      "s2": 4.776,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 18.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 235.0,
+      "y": 267.736,
+      "s1": 5.0,
+      "s2": 4.809,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 15.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 238.0,
+      "y": 264.83,
+      "s1": 5.0,
+      "s2": 4.843,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 12.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 241.0,
+      "y": 261.904,
+      "s1": 5.0,
+      "s2": 4.877,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 9.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 244.0,
+      "y": 258.957,
+      "s1": 5.0,
+      "s2": 4.912,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 6.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 247.0,
+      "y": 255.989,
+      "s1": 5.0,
+      "s2": 4.947,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 3.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 2.504,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Shared sweep, cable 1 pulled 0.0 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 0.05,
+      "s2": 0.05,
+      "steps": 1,
+      "label": "Rest reference"
+    },
+    {
+      "mode": "Both cables",
+      "x": 264.83,
+      "y": 238.0,
+      "s1": 20.0,
+      "s2": 16.183,
+      "steps": 1,
+      "label": "Fast step: cable 0 to 12.0 mm at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 20.0,
+      "s2": 16.183,
+      "steps": 1,
+      "label": "Fast step back to rest at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 274.057,
+      "y": 228.4,
+      "s1": 20.0,
+      "s2": 17.957,
+      "steps": 1,
+      "label": "Fast step: cable 0 to 21.6 mm at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 20.0,
+      "s2": 17.957,
+      "steps": 1,
+      "label": "Fast step back to rest at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 238.0,
+      "y": 264.83,
+      "s1": 16.183,
+      "s2": 20.0,
+      "steps": 1,
+      "label": "Fast step: cable 1 to 12.0 mm at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 16.183,
+      "s2": 20.0,
+      "steps": 1,
+      "label": "Fast step back to rest at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 228.4,
+      "y": 274.057,
+      "s1": 17.957,
+      "s2": 20.0,
+      "steps": 1,
+      "label": "Fast step: cable 1 to 21.6 mm at 20 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 17.957,
+      "s2": 20.0,
+      "steps": 1,
+      "label": "Fast step back to rest at 20 mm/s"
+    }
+  ],
+  "dwell_s": 2.0,
+  "return_speed_mm_s": 2.0
+}

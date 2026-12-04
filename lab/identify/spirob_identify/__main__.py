@@ -71,10 +71,17 @@ def main(argv=None):
     k.add_argument('--rest-campaign', help='campaign folder with a manually pointed pose at rest')
     k.add_argument('--rest-pose', type=int, help='pose number in --rest-campaign (default: first pose at rest)')
     k.add_argument('--rest-points', help='JSON {"j_002": [x, y], ..., "tip": [x, y]} of the robot at rest')
+    k.add_argument('--rest-image', help='photo of the robot straight at rest: joints from the black centre strip')
+    k.add_argument('--line-start', help='x,y near the top end of the black strip (default: the Lab comparison setup origin)')
     k.add_argument('--ruler', help='x1,y1,x2,y2,length_mm of a ruler in the same plane')
     k.add_argument('--size', default='1280x720', help='expected image size')
     k.add_argument('--xml', default=str(DEFAULT_XML))
     k.add_argument('--out', required=True, help='calibration JSON to write (must not exist)')
+    mp = sub.add_parser('motion-plan', help='safe cable travel from MuJoCo and the Lab plan files (no robot)')
+    mp.add_argument('--xml', default=str(DEFAULT_XML))
+    mp.add_argument('--profile-from', action='append', default=[],
+                    help='joint_fit.json or fit_report.json whose stiffness profile is checked too (repeatable)')
+    mp.add_argument('--out', required=True, help='new folder for bounds, graph and plan files')
     t = sub.add_parser('timestep-check', help='landmark difference between the 2 ms fitting step and 0.1 ms (C1 design)')
     t.add_argument('--xml', default=str(DEFAULT_XML))
     t.add_argument('--fine', type=float, default=1e-4)
@@ -112,9 +119,18 @@ def main(argv=None):
         out = Path(a.out)
         if out.exists():
             raise SystemExit(f'{out} exists; choose a new name.')
-        if bool(a.rest_campaign) == bool(a.rest_points):
-            raise SystemExit('Give exactly one of --rest-campaign or --rest-points.')
-        if a.rest_campaign:
+        if sum(map(bool, (a.rest_campaign, a.rest_points, a.rest_image))) != 1:
+            raise SystemExit('Give exactly one of --rest-image, --rest-campaign or --rest-points.')
+        hint = None
+        if a.rest_image:
+            if a.line_start:
+                hint = [float(v) for v in a.line_start.split(',')]
+            else:
+                from .lab import LAB
+                setup = json.loads((LAB / 'lab.local.json').read_text())['comparison_setup']
+                hint = [setup['translation_x_px'], setup['translation_y_px']]
+            rest, source = None, dict(rest_image=str(a.rest_image))
+        elif a.rest_campaign:
             rest, number, shape = rest_points_from_campaign(a.rest_campaign, a.rest_pose)
             source = dict(rest_campaign=str(a.rest_campaign), rest_pose=number)
         else:
@@ -124,10 +140,52 @@ def main(argv=None):
         ruler = [float(v) for v in a.ruler.split(',')] if a.ruler else None
         cal = calibrate(sorted(a.board_images), pattern, a.square_mm, a.plane_image, rest, a.xml, ruler, size,
                         provenance=dict(command=command, xml=str(a.xml), pattern=list(pattern),
-                                        square_mm=a.square_mm, **source))
+                                        square_mm=a.square_mm, **source),
+                        rest_image=a.rest_image, line_hint=hint)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(cal, indent=2) + '\n')
         print(summary(cal)); print(f'Wrote {out}')
+        print('\nTo use it in the Lab, add to lab/config.json:')
+        cl = {'start_px': cal['centreline']['start_px']} if 'centreline' in cal else None
+        print(json.dumps(dict(camera_calibration=str(out), **({'centreline': cl} if cl else {})), indent=2))
+        return 0
+
+    if a.cmd == 'motion-plan':
+        import json
+        from . import motion as M
+        from .lab import LAB
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=False)
+        extra = {}
+        for f in a.profile_from:
+            doc = json.loads(Path(f).read_text())
+            if doc.get('kind') == 'spirob_identify_fit':
+                # A spirob_identify fit: factors on the XML stiffness for j_003 … j_N (j_002 is the reference).
+                factors = [r['fitted'] for r in doc['parameters']['table'] if r['parameter'].startswith('log_k_')]
+                k_xml = load_model(a.xml).jnt_stiffness[1:]
+                extra[f'fit {Path(f).parent.name}'] = list(k_xml / k_xml[0] * np.r_[1., factors])
+            else:
+                extra[f'joint fit {Path(f).parent.name}'] = M.measured_profile(f)
+        bounds = M.derive(a.xml, extra=extra)
+        local = json.loads((LAB / 'lab.local.json').read_text())
+        rest = local['motion_profile']['rest_lengths_mm']
+        setup = local['comparison_setup']
+        plans = M.plans(bounds, rest, setup['mapping'], setup['signs'])
+        (out / 'motion_bounds.json').write_text(json.dumps(bounds, indent=1, default=str) + '\n')
+        M.plot(bounds, out / 'motion_bounds.png')
+        for name, rows in plans.items():
+            M.write_plan(out / f'plan_{name}.json', rows)
+        lo = min(min(r['x'], r['y']) for rows in plans.values() for r in rows)
+        hi = max(max(r['x'], r['y']) for rows in plans.values() for r in rows)
+        print(f"Safe pulled travel P_safe = {bounds['p_safe_mm']:.1f} mm per cable "
+              f"(limited by {bounds['limited_by']['variant']}, cable {bounds['limited_by']['side']}).")
+        for k, v in bounds['sweeps'].items():
+            print(f"  {k:50s} limit {v['limit_p_mm']:.1f} mm")
+        print(f"Antagonist needs q - p <= {bounds['symmetric_payout_check']['max_q_minus_p_mm']:.3f} mm "
+              f"more than the pulled cable gives; plans add {M.ANTAGONIST_SLACK_MM:g} mm slack.")
+        print(f"Rest lengths {rest} mm (lab.local.json); plan lengths span {lo:.1f}..{hi:.1f} mm.")
+        for name, rows in plans.items():
+            print(f"  plan_{name}.json: {len(rows)} held poses")
         return 0
 
     if a.cmd == 'timestep-check':

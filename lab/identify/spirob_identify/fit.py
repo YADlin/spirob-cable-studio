@@ -15,6 +15,33 @@ from .data import estimate_sigma
 
 CPU_GATE_MM = .5
 
+# "Good agreement" on the VALIDATION campaign (engineering judgement, 4 Dec 2026; adjustable).
+# Measurement: the black centre strip lands within ~0.8 mm (1.3 px at 720p) of hand-placed
+# joints, so ~1.0–1.4 mm RMS is the floor any model can reach. 2 mm leaves room for that plus a
+# small model error. The tip carries the task (egg contact): 4 mm is 1.6 % of the 245 mm body.
+# A fit that is much better on its own data than on new data is overfitted: ratio ≤ 1.3.
+AGREEMENT = dict(landmark_rmse_mm=2.0, tip_rmse_mm=4.0, worst_pose_rmse_mm=5.0, moves_rmse_mm=3.0,
+                 validation_over_fit=1.3)
+
+
+def agreement(scores, targets=AGREEMENT):
+    """Pass/fail of the fitted model against the targets, on the validation set."""
+    val, fit = scores['validate']['fitted'], scores['fit']['fitted']
+    seg = [r for r in val['segments'] if r['ok']]
+    held = [r for r in seg if r['kind'] == 'static']
+    moves = [r for r in seg if r['kind'] == 'transient']
+    tips = [r['tip_mm'] for r in held if r.get('tip_mm') is not None]
+    checks = [('landmark_rmse_mm', 'Landmark RMSE, validation', val['rmse_mm']),
+              ('tip_rmse_mm', 'Tip RMSE, validation held poses', float(np.sqrt(np.mean(np.square(tips)))) if tips else None),
+              ('worst_pose_rmse_mm', 'Worst validation held pose', max((r['rmse_mm'] for r in held), default=None)),
+              ('moves_rmse_mm', 'Moves RMSE, validation', float(np.sqrt(np.mean([r['rmse_mm'] ** 2 for r in moves]))) if moves else None),
+              ('validation_over_fit', 'Validation RMSE / fit RMSE', val['rmse_mm'] / fit['rmse_mm'] if fit['rmse_mm'] else None)]
+    rows = [dict(key=k, check=t, value=v, target=targets[k], passed=None if v is None else bool(v <= targets[k]))
+            for k, t, v in checks]
+    failed = [r for r in rows if r['passed'] is False]
+    return dict(targets=targets, checks=rows, good=not failed and val['failed'] == 0,
+                failed_segments=val['failed'])
+
 
 def _segments(campaigns):
     return [s for c in campaigns for s in c.segments]
@@ -168,6 +195,9 @@ def run_fit(fit_campaigns, val_campaigns, xml, out_dir, stages='A', version='0.1
                transmission=dict(gain=[params.as_dict(x_fit)['gain_0'], params.as_dict(x_fit)['gain_1']],
                                  offset_mm=[params.as_dict(x_fit)['offset_0_mm'], params.as_dict(x_fit)['offset_1_mm']]),
                scores=scores, cpu_check=check, git=git_state(), warnings=warnings, truth=truth)
+    doc['agreement'] = agreement(scores)
+    log('Agreement on validation: ' + ('GOOD' if doc['agreement']['good'] else 'NOT YET') + ' — ' +
+        '; '.join(f"{r['check']} {r['value']:.2f} (≤ {r['target']:g})" for r in doc['agreement']['checks'] if r['value'] is not None))
     write_json(out_dir / 'fit_report.json', doc)
     markdown(out_dir / 'fit_report.md', doc)
     log(f'Wrote {xml_out}')
