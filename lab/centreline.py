@@ -41,9 +41,11 @@ def plane_mapper(config, setup):
             sys.path.insert(0, str(lab))
         from identify.spirob_identify.camera import CameraMap
         cam = CameraMap.from_file(path if Path(path).is_absolute() else lab / path)
-        return cam.to_plane_mm, f'lens + plane calibration {path}'
+        # Each strip point is mapped at its own height (94 -> 86 mm on this print), from its arc length.
+        return (lambda px, arc_mm=None: cam.to_plane_mm(px, arc_mm=arc_mm)), f'lens + camera pose {path}'
     ppm = float(setup['pixels_per_m'])
-    return (lambda px: np.asarray(px, float).reshape(-1, 2) / ppm * 1000.), f'Lab scale {ppm:.1f} px/m (uncalibrated)'
+    return (lambda px, arc_mm=None: np.asarray(px, float).reshape(-1, 2) / ppm * 1000.), \
+        f'Lab scale {ppm:.1f} px/m (uncalibrated)'
 
 
 def find_line(rgb, start_hint, white_frac=.73, dark_frac=.35):
@@ -105,8 +107,13 @@ def measure_centreline(rgb, start_hint, arcs_mm, ids, to_mm, start_to_j002_mm=ST
     (the Lab's hand-set px/m was ~1 % off on 1 Dec 2026, 3–8 px at the tip). Applied only
     when the strip is within 5 % of that length, i.e. it was seen to the tip."""
     line = find_line(rgb, np.asarray(start_hint, float))
+    # to_mm(px, arc_mm): the height of each strip point depends on its arc length, which in
+    # turn comes from the mapped points; two refinements converge (mean height first).
     mm = to_mm(line)
     s = np.r_[0., np.cumsum(np.linalg.norm(np.diff(mm, axis=0), axis=1))]
+    for _ in range(2):
+        mm = to_mm(line, arc_mm=s)
+        s = np.r_[0., np.cumsum(np.linalg.norm(np.diff(mm, axis=0), axis=1))]
     full = start_to_j002_mm + float(np.asarray(arcs_mm)[-1])
     scale = 1.
     if self_scale and abs(s[-1] / full - 1) < .05:

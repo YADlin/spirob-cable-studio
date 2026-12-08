@@ -1,23 +1,25 @@
-"""Camera calibration at the Lab's image size: lens, then the robot's bending plane.
+"""Camera calibration at the Lab's image size: lens, camera pose, then the robot frame.
 
-Three steps, each with its own check:
+Four steps, each with its own check:
 
-1. **Lens.** 15–30 photos of a flat checkerboard held at different angles across the
-   whole image give the camera matrix K and the distortion (k1, k2, p1, p2, k3).
-   Check: reprojection error in pixels.
-2. **Plane.** One photo of the board lying flat *at the height of the marker dots*
-   (top of the elements) gives a homography from undistorted pixels to board mm.
-   A board 2 mm above or below that plane scales every length by about 2 mm / camera
-   height above the plane (≈ 1 % at 230 mm).
-3. **Robot frame.** Landmarks of the robot at rest (straight, both cables at rest,
-   joint points from a Lab campaign pose or a JSON file) are mapped to board mm and
-   matched to the model's rest landmarks by a rigid 2D transform (no scale: the board
-   is metric). Check: the residual of each landmark in mm.
+1. **Lens.** 15–30 photos of the printed checkerboard, hand-held at any height and angle,
+   covering the whole image, give the camera matrix K and distortion (k1, k2, p1, p2, k3).
+   Check: reprojection error [px].
+2. **Camera pose.** One to three photos of the board lying flat on the breadboard, in any
+   free area, give the breadboard plane relative to the camera (normal n, distance D).
+   No board needs to be held at the robot's height. Checks: the camera height above the
+   breadboard against your tape measure, and how well the photos agree (deg, mm).
+3. **Strip heights.** The visible black strip is not level: its top is 94 mm above the
+   breadboard at the base and 86 mm at the tip on this print (measured 8 Dec 2026). Each
+   point is mapped at its own height h(s), linear in arc length s from the strip's top end.
+4. **Robot frame.** The robot straight at rest: the strip gives the joints (or a Lab
+   campaign pose / JSON gives them), they are mapped to the breadboard frame at their
+   heights and matched to the model's rest landmarks by a rigid 2D transform (no scale).
+   Check: residual of each landmark [mm] and the strip length against the model.
 
-Optional ruler check: two clicked pixel points on a ruler lying in the same plane and
-their true distance.
-
-The result is the JSON read by ``CameraMap.from_file``. Nothing here moves the robot.
+Optional ruler check: two pixel points on a ruler lying on the breadboard (or at a given
+height) and their true distance. The result is read by ``CameraMap.from_file``. Nothing
+here moves the robot.
 """
 import datetime as dt
 import json
@@ -64,20 +66,6 @@ def undistort_px(points, K, dist):
     return undistort(np.asarray(points, np.float64).reshape(-1, 2), np.asarray(K, float), np.asarray(dist, float))
 
 
-def plane_homography(corners_px, K, dist, pattern, square_mm):
-    """Homography: undistorted pixels -> board mm, and its RMS fit error in mm."""
-    und = undistort_px(corners_px, K, dist)
-    board = board_points(pattern, square_mm)[:, :2].astype(np.float64)
-    H, _ = cv2.findHomography(und, board, 0)
-    back = apply_h(H, und)
-    return H, float(np.sqrt(np.mean(np.sum((back - board) ** 2, axis=1))))
-
-
-def apply_h(H, xy):
-    h = np.c_[np.asarray(xy, float), np.ones(len(xy))] @ np.asarray(H).T
-    return h[:, :2] / h[:, 2:3]
-
-
 def rigid_fit(src, dst):
     """Rotation (or reflection) R and shift t with dst ≈ src @ R.T + t; least squares."""
     src, dst = np.asarray(src, float), np.asarray(dst, float)
@@ -115,26 +103,69 @@ def model_rest_landmarks(xml):
     return dict(zip(names, plane.project_mm(xyz)))
 
 
-def rest_points_from_image(rest_image, K, dist, H_board, xml, line_hint):
-    """Rest joints from the black TPU centre strip, with arc length in true board mm."""
-    from .lab import LAB  # noqa: F401  (puts the Lab on sys.path)
-    from centreline import measure_centreline
-    rgb = cv2.cvtColor(cv2.imread(str(rest_image)), cv2.COLOR_BGR2RGB)
+def table_pose(table_images, K, dist, pattern, square_mm, board_thickness_mm=0.):
+    """Breadboard plane in the camera frame from photos of the board lying flat on it."""
+    obj = board_points(pattern, square_mm).astype(np.float64)
+    normals, dists, x_axes, used = [], [], [], []
+    for path in table_images:
+        img = cv2.imread(str(path))
+        c = None if img is None else detect_corners(img, pattern)
+        if c is None:
+            raise ValueError(f'Board not found in the breadboard photo {path}.')
+        ok, rvec, tvec = cv2.solvePnP(obj, c.reshape(-1, 1, 2).astype(np.float64), K, np.asarray(dist, float))
+        R, _ = cv2.Rodrigues(rvec)
+        n, D = R[:, 2], float(R[:, 2] @ tvec.ravel())
+        if D < 0:
+            n, D = -n, -D
+        normals.append(n); dists.append(D + board_thickness_mm); x_axes.append(R[:, 0]); used.append(str(path))
+    n = np.mean(normals, axis=0); n /= np.linalg.norm(n)
+    D = float(np.mean(dists))
+    e1 = x_axes[0] - (x_axes[0] @ n) * n; e1 /= np.linalg.norm(e1)
+    e2 = np.cross(n, e1)
+    spread_deg = [float(np.degrees(np.arccos(np.clip(m @ n, -1, 1)))) for m in normals]
+    return dict(normal=n.tolist(), distance_mm=D, origin_mm=(D * n).tolist(), axes=[e1.tolist(), e2.tolist()],
+                camera_tilt_deg=float(np.degrees(np.arccos(abs(n[2])))),
+                photos=used, per_photo_distance_mm=dists, per_photo_tilt_from_mean_deg=spread_deg,
+                board_thickness_mm=board_thickness_mm)
+
+
+def strip_model(xml, start_height_mm, tip_height_mm, start_to_j002_mm=None):
+    """Arc lengths of the landmarks from the strip's top end, and the strip's heights."""
+    from .lab import LAB  # noqa: F401  (Lab on sys.path)
+    from centreline import START_TO_J002_MM
+    offset = START_TO_J002_MM if start_to_j002_mm is None else start_to_j002_mm
     model = model_rest_landmarks(xml)
     ids = list(model)
     xy = np.array([model[n] for n in ids])
-    arcs = np.r_[0., np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
-    to_mm = lambda px: apply_h(H_board, undistort_px(px, K, dist))
-    r = measure_centreline(rgb, np.asarray(line_hint, float), arcs, ids, to_mm)
+    arcs = offset + np.r_[0., np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    return dict(start_height_mm=float(start_height_mm), tip_height_mm=float(tip_height_mm),
+                length_mm=float(arcs[-1]), start_to_j002_mm=float(offset),
+                arc_mm={n: float(a) for n, a in zip(ids, arcs)},
+                meaning='Height of the visible strip top above the breadboard, linear in arc length '
+                        'from its top end (in the clamp) to the tip.')
+
+
+def rest_points_from_image(rest_image, cam, xml, line_hint):
+    """Rest joints from the black TPU strip, arc length in true mm at the strip's heights."""
+    from .lab import LAB  # noqa: F401  (Lab on sys.path)
+    from centreline import measure_centreline
+    rgb = cv2.cvtColor(cv2.imread(str(rest_image)), cv2.COLOR_BGR2RGB)
+    strip = cam.params['strip']
+    ids = list(strip['arc_mm'])
+    arcs = np.array([strip['arc_mm'][n] for n in ids]) - strip['start_to_j002_mm']
+    to_mm = lambda px, arc_mm=None: cam.to_plane_mm(px, arc_mm=arc_mm)
+    r = measure_centreline(rgb, np.asarray(line_hint, float), arcs, ids, to_mm, strip['start_to_j002_mm'])
     return dict(zip(r['landmark_ids'], r['points_px'])), dict(
         start_px=r['line_start_px'], line_length_mm=r['line_length_mm'], expected_line_mm=r['expected_line_mm'],
         joints=len(r['landmark_ids']))
 
 
-def calibrate(board_images, pattern, square_mm, plane_image, rest_px, xml, ruler=None, image_size=None,
-              min_views=10, provenance=None, rest_image=None, line_hint=None):
+def calibrate(board_images, pattern, square_mm, table_images, rest_px, xml, strip_heights_mm=(94., 86.),
+              board_thickness_mm=0., ruler=None, image_size=None, min_views=10, provenance=None,
+              rest_image=None, line_hint=None, camera_height_mm=None):
+    from .camera import CameraMap
     sizes, views, used, rejected = set(), [], [], []
-    for path in board_images:
+    for path in list(board_images) + list(table_images):
         img = cv2.imread(str(path))
         if img is None:
             rejected.append((str(path), 'unreadable')); continue
@@ -150,69 +181,68 @@ def calibrate(board_images, pattern, square_mm, plane_image, rest_px, xml, ruler
         raise ValueError(f'Photos are {size[0]}x{size[1]}, expected {image_size[0]}x{image_size[1]}.')
     if len(views) < min_views:
         raise ValueError(f'Board found in {len(views)} photos; need at least {min_views}.')
+    if not table_images:
+        raise ValueError('Give at least one photo of the board lying flat on the breadboard.')
     K, dist, rms, per = solve_intrinsics(views, pattern, square_mm, size)
-    plane = cv2.imread(str(plane_image))
-    if plane is None or (plane.shape[1], plane.shape[0]) != size:
-        raise ValueError('Plane photo missing or a different size from the board photos.')
-    corners = detect_corners(plane, pattern)
-    if corners is None:
-        raise ValueError('Board not found in the plane photo.')
-    H_board, plane_rms = plane_homography(corners, K, dist, pattern, square_mm)
+    table = table_pose(table_images, K, dist, pattern, square_mm, board_thickness_mm)
+    doc = dict(kind='spirob_camera_calibration', version=2, created=dt.datetime.now().isoformat(timespec='seconds'),
+               image_size=list(size), K=np.asarray(K).tolist(), dist=np.asarray(dist).tolist(), table=table,
+               strip=strip_model(xml, *strip_heights_mm),
+               frame='Lab model plane: origin j_002 at rest, x lateral, y along the neutral backbone [mm]')
+    cam = CameraMap.from_dict(doc)                          # breadboard frame, not yet the model frame
     line = None
     if rest_image is not None:
-        rest_px, line = rest_points_from_image(rest_image, K, dist, H_board, xml, line_hint)
-    out = finish(K, dist, H_board, rest_px, xml, size, ruler, dict(
-        lens=dict(views=len(views), rms_px=rms, per_view_rms_px=per, used=used, rejected=rejected),
-        plane=dict(image=str(plane_image), homography_rms_mm=plane_rms), **(provenance or {})))
-    if line:
-        # The Lab's centreline.py reads this: where the strip starts, and a length check of the plane.
-        out['centreline'] = dict(line, rest_image=str(rest_image))
-    return out
-
-
-def finish(K, dist, H_board, rest_px, xml, size, ruler=None, diagnostics=None):
-    """Board frame -> model frame from the rest landmarks; assemble the calibration file."""
+        rest_px, line = rest_points_from_image(rest_image, cam, xml, line_hint)
     model = model_rest_landmarks(xml)
     names = [n for n in rest_px if n in model]
     if len(names) < 3:
         raise ValueError('Need at least three rest landmarks that the model also has (j_002 … tip).')
-    board_mm = apply_h(H_board, undistort_px([rest_px[n] for n in names], K, dist))
+    pts = [rest_px[n] for n in names]
+    board_mm = cam.to_plane_mm(pts, names=names)
     model_mm = np.array([model[n] for n in names])
     R, t = rigid_fit(board_mm, model_mm)
-    A = np.eye(3); A[:2, :2] = R; A[:2, 2] = t
-    H = A @ H_board
-    resid = np.linalg.norm(apply_h(H, undistort_px([rest_px[n] for n in names], K, dist)) - model_mm, axis=1)
-    out = dict(kind='spirob_camera_calibration', created=dt.datetime.now().isoformat(timespec='seconds'),
-               image_size=list(size), K=np.asarray(K).tolist(), dist=np.asarray(dist).tolist(),
-               H_plane_mm_from_undistorted_px=H.tolist(),
-               frame='Lab model plane: origin link_002, x lateral, y along the neutral backbone [mm]',
-               rest_fit=dict(landmarks=names, residual_mm=resid.tolist(), rms_mm=float(np.sqrt(np.mean(resid ** 2))),
-                             reflection=bool(np.linalg.det(R) < 0)),
-               diagnostics=diagnostics or {})
+    doc['to_model'] = np.c_[R, t].tolist()
+    cam = CameraMap.from_dict(doc)
+    resid = np.linalg.norm(cam.to_plane_mm(pts, names=names) - model_mm, axis=1)
+    doc['rest_fit'] = dict(landmarks=names, residual_mm=resid.tolist(), rms_mm=float(np.sqrt(np.mean(resid ** 2))),
+                           reflection=bool(np.linalg.det(R) < 0))
+    if line:
+        # The Lab's centreline.py reads start_px; the length is a check of the whole chain.
+        doc['centreline'] = dict(line, rest_image=str(rest_image))
     if ruler:
-        x1, y1, x2, y2, length = ruler
-        ends = apply_h(H, undistort_px([[x1, y1], [x2, y2]], K, dist))
+        x1, y1, x2, y2, length, *h = ruler
+        ends = cam.table_xy([[x1, y1], [x2, y2]], h[0] if h else 0.)
         measured = float(np.linalg.norm(ends[1] - ends[0]))
-        out['ruler_check'] = dict(true_mm=float(length), measured_mm=measured,
+        doc['ruler_check'] = dict(true_mm=float(length), measured_mm=measured, height_mm=float(h[0] if h else 0.),
                                   error_percent=100 * (measured - length) / length)
-    return out
+    doc['diagnostics'] = dict(lens=dict(views=len(views), rms_px=rms, per_view_rms_px=per, used=used,
+                                        rejected=rejected),
+                              camera_height_measured_mm=camera_height_mm, **(provenance or {}))
+    return doc
 
 
 def summary(cal):
     d = cal.get('diagnostics', {})
+    t = cal['table']
     lines = [f"Image size {cal['image_size'][0]}x{cal['image_size'][1]}"]
     if 'lens' in d:
         lines.append(f"Lens: {d['lens']['views']} photos, reprojection RMS {d['lens']['rms_px']:.3f} px"
                      + (f", {len(d['lens']['rejected'])} rejected" if d['lens']['rejected'] else ''))
-    if 'plane' in d:
-        lines.append(f"Plane homography RMS {d['plane']['homography_rms_mm']:.3f} mm")
+    check = d.get('camera_height_measured_mm')
+    lines.append(f"Camera {t['distance_mm']:.1f} mm above the breadboard along its normal"
+                 + (f" (tape measure {check:g} mm; the lens's optical centre sits inside the housing)" if check else '')
+                 + f", tilted {t['camera_tilt_deg']:.2f}° from vertical; {len(t['photos'])} breadboard photos agree "
+                   f"within {max(t['per_photo_tilt_from_mean_deg']):.2f}° and "
+                   f"{np.ptp(t['per_photo_distance_mm']):.2f} mm")
+    s = cal['strip']
+    lines.append(f"Strip top {s['start_height_mm']:g} mm (base) -> {s['tip_height_mm']:g} mm (tip) over {s['length_mm']:.1f} mm")
     r = cal['rest_fit']
     lines.append(f"Rest landmarks: {len(r['landmarks'])}, RMS {r['rms_mm']:.2f} mm, worst {max(r['residual_mm']):.2f} mm"
                  + (' (mirror image)' if r['reflection'] else ''))
     if 'centreline' in cal:
         c = cal['centreline']
         lines.append(f"Centre strip at rest: {c['line_length_mm']:.1f} mm measured, {c['expected_line_mm']:.1f} mm expected "
-                     f"({100 * (c['line_length_mm'] / c['expected_line_mm'] - 1):+.1f} %), starts at "
+                     f"({100 * (c['line_length_mm'] / c['expected_line_mm'] - 1):+.2f} %), starts at "
                      f"({c['start_px'][0]:.0f}, {c['start_px'][1]:.0f}) px")
     if 'ruler_check' in cal:
         rc = cal['ruler_check']

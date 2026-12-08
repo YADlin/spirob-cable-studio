@@ -50,27 +50,29 @@ validation/fit RMSE ≤ 1.3 (`fit.AGREEMENT`). Every fit report ends with GOOD o
 
 ## Before a camera-based fit: 720p calibration (on the rig, no motion)
 
-Guided photos: `lab/calibration_capture.py` (camera only; see its docstring). Board:
-`lab/calibration/checkerboard_9x6_25mm_A4.pdf`, printed at 100 %.
+Guided photos: `lab/calibration_capture.py` (camera only). Board:
+`lab/calibration/checkerboard_9x6_25mm_A4.pdf`, printed at 100 %, glued flat on card.
 
-1. Print the checkerboard (9×6 inner corners, 25 mm squares) and glue it flat on card.
-2. Take 15–30 photos at 1280×720 from the Lab camera with the board held at different
-   angles and positions, covering the **corners and edges** of the image (the distortion
-   is extrapolated wherever the board never went).
-3. One photo with the board lying flat **at the height of the marker dots**.
-4. A photo of the robot straight at rest (`--rest-image`: joints from the black strip), or a
-   campaign pose with manual joint points, or a JSON of points; same camera placement.
-5. Optionally a ruler in the plane: two pixel points and the true distance.
+1. **20 board photos at any height** (hand-held, above the actuators is fine): lens model.
+2. **1–3 photos of the board lying flat on the breadboard**, any free area: where the camera
+   is relative to the breadboard. No board is ever held at the robot's height.
+3. **Strip heights** (measured, 8 Dec 2026): the visible strip top is 94 mm above the
+   breadboard at the base and 86 mm at the tip. Every point is mapped at its own height.
+   One plane at 90 mm instead costs up to 1.7 mm on a curled pose (synthetic test); a plane at
+   the robot's mid-height (79–81 mm) about 4 mm at the base.
+4. **Rest photo**: the robot straight at rest; joints from the black strip, rigid fit to the model.
 
 ```bash
-uv run python -m spirob_identify calibrate --board-images photos/board_*.png --pattern 9x6 --square-mm 15 \
-    --plane-image photos/plane.png --rest-campaign ../logs/runs/<session>/campaigns/<campaign> \
-    --ruler 412,300,1015,302,150 --out ../calibration/camera_720p.json
+uv run python -m spirob_identify calibrate --board-images photos/board_*.jpg --pattern 9x6 --square-mm 25 \
+    --table-images photos/table_*.jpg --board-thickness-mm 1.5 --strip-height-mm 94,86 \
+    --camera-height-mm 515 --rest-image photos/rest.jpg --out ../calibration/camera_720p.json
 ```
 
-It prints the lens reprojection error (px), the plane fit (mm), the rest-landmark
-residual (mm) and the ruler error (%). On synthetic 720p photos: 0.19 px, 0.05 mm,
-0.08 mm RMS, −0.01 %.
+It prints the lens error (px), the camera height above the breadboard (compare with your tape
+measure; the optical centre sits a few mm inside the lens housing), how well the breadboard
+photos agree, the rest-landmark residual (mm), the strip length against the model, and the
+ruler error. On synthetic photos of this geometry: 0.25 px, 515.0 mm, 0.1° / 0.6 mm, 0.18 mm,
+−0.24 %, +0.06 %.
 
 ## Recorded moves (stage B input)
 

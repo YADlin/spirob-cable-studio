@@ -7,11 +7,14 @@ Run on the workstation with the Lab closed (the camera has one owner):
 It starts the Pi camera through the Lab's camera-only setup session (no motor run,
 no torque), shows the live view and guides three steps:
 
-1. Board photos (20 targets). A green box shows where to hold the printed checkerboard
-   and how to tilt it. The photo is taken by itself when the whole board is found, its
-   centre is inside the box and it has been still for ~1 s.
-2. Plane photo. The board lies flat at the height of the robot's top surface, beside
-   the robot, fully in view. Press P when it is level; it is taken when still.
+1. Board photos (20 targets). A box shows where the board's centre should be and how to
+   tilt it. Any height is fine: hand-held, above the actuators, closer or farther. The
+   photo is taken by itself when the whole board is found, its centre is inside the box
+   and it has been still for ~1 s. S skips a target you cannot reach.
+2. Breadboard photos (up to 3). The board lies flat ON the breadboard in any free area,
+   fully in view. Press P; it is taken when still. Move it to another free spot and press
+   P again; after 3 it moves on (N moves on after 1 or 2). These fix where the camera is
+   relative to the breadboard; the strip's measured heights do the rest.
 3. Rest photo. Board away, robot straight with both cables at rest. The black centre
    strip is checked live; press R.
 
@@ -31,15 +34,15 @@ PATTERN = (9, 6)
 
 # Board targets: (x0, y0, x1, y1) as fractions of the image, and what to do.
 TARGETS = [
-    ((.0, .0, .4, .45), 'Top-left corner, board flat (facing the camera)'),
-    ((.3, .0, .7, .45), 'Top centre, flat'),
-    ((.6, .0, 1., .45), 'Top-right corner, flat'),
-    ((.0, .3, .4, .7), 'Left middle, flat'),
-    ((.3, .3, .7, .7), 'Centre, flat'),
-    ((.6, .3, 1., .7), 'Right middle, flat'),
-    ((.0, .55, .4, 1.), 'Bottom-left corner, flat'),
-    ((.3, .55, .7, 1.), 'Bottom centre, flat'),
-    ((.6, .55, 1., 1.), 'Bottom-right corner, flat'),
+    ((.0, .0, .4, .45), 'Top-left corner, facing the camera, any height'),
+    ((.3, .0, .7, .45), 'Top centre, facing the camera, any height (above the actuators is fine; S skips)'),
+    ((.6, .0, 1., .45), 'Top-right corner, facing the camera, any height'),
+    ((.0, .3, .4, .7), 'Left middle, facing the camera'),
+    ((.3, .3, .7, .7), 'Centre, facing the camera'),
+    ((.6, .3, 1., .7), 'Right middle, facing the camera'),
+    ((.0, .55, .4, 1.), 'Bottom-left corner, facing the camera'),
+    ((.3, .55, .7, 1.), 'Bottom centre, facing the camera'),
+    ((.6, .55, 1., 1.), 'Bottom-right corner, facing the camera'),
     ((.3, .3, .7, .7), 'Centre, top edge tilted AWAY from the camera (~30°)'),
     ((.3, .3, .7, .7), 'Centre, top edge tilted TOWARDS the camera (~30°)'),
     ((.3, .3, .7, .7), 'Centre, left edge tilted away (~30°)'),
@@ -56,7 +59,7 @@ TARGETS = [
 
 @dataclass
 class Step:
-    kind: str          # board | plane | rest | done
+    kind: str          # board | table | rest | done
     index: int = 0
 
 
@@ -70,7 +73,8 @@ class CaptureGuide:
         self.still_s, self.still_px = still_s, still_px
         self.history = []          # (t, corners) of recent detections
         self.saved = []            # corner sets already captured (to avoid duplicates)
-        self.armed = False         # plane/rest: armed by the P/R key
+        self.armed = False         # table/rest: armed by the P/R key
+        self.tables = 0            # breadboard photos taken
         self.line_hint = line_hint
         self.message = ''
 
@@ -80,8 +84,10 @@ class CaptureGuide:
             self._next_board()
         elif k == 'back' and self.step.kind == 'board' and self.step.index > 0:
             self.step.index -= 1
-        elif k == 'plane' and self.step.kind == 'plane':
+        elif k == 'table' and self.step.kind == 'table':
             self.armed = True
+        elif k == 'next' and self.step.kind == 'table' and self.tables >= 1:
+            self.step = Step('rest')
         elif k == 'rest' and self.step.kind == 'rest':
             self.armed = True
 
@@ -89,7 +95,7 @@ class CaptureGuide:
         self.step.index += 1
         self.history.clear()
         if self.step.index >= len(TARGETS):
-            self.step = Step('plane')
+            self.step = Step('table')
 
     # ---------------------------------------------------------------- frames
     def feed(self, jpeg, now=None):
@@ -99,7 +105,7 @@ class CaptureGuide:
         view = rgb.copy()
         h, w = rgb.shape[:2]
         saved = None
-        if self.step.kind in ('board', 'plane'):
+        if self.step.kind in ('board', 'table'):
             corners = self._detect(rgb)
             if corners is not None:
                 cv2.drawChessboardCorners(view, PATTERN, corners.reshape(-1, 1, 2).astype(np.float32), True)
@@ -126,12 +132,19 @@ class CaptureGuide:
                     self.saved.append(corners)
                     self._next_board()
             else:
-                status = ('Plane photo: lay the board FLAT beside the robot with its printed face level with the '
-                          "robot's top surface (use spacers; check with a ruler), fully in view. Press P when level.")
+                status = (f'Breadboard photo {self.tables + 1}/3: lay the board FLAT ON THE BREADBOARD in a free area '
+                          '(not on the robot or the actuators), fully in view, and press P.'
+                          + (' Use a different spot from the last one. N moves on now.' if self.tables else ''))
                 if self.armed and corners is not None and still:
-                    saved = self._save(jpeg, 'plane.jpg')
-                    self.armed = False
-                    self.step = Step('rest')
+                    if self.saved and self.tables and self._duplicate(corners):
+                        status += '  Same spot as the last photo: move the board.'
+                    else:
+                        self.tables += 1
+                        saved = self._save(jpeg, f'table_{self.tables}.jpg')
+                        self.saved.append(corners)
+                        self.armed = False
+                        if self.tables >= 3:
+                            self.step = Step('rest')
                 elif self.armed:
                     status += '  Armed: waiting for the whole board, still.'
         elif self.step.kind == 'rest':
@@ -203,9 +216,11 @@ class CaptureGuide:
 
     def command(self):
         boards = ' '.join(str(p) for p in sorted(self.out.glob('board_*.jpg')))
+        tables = ' '.join(str(p) for p in sorted(self.out.glob('table_*.jpg')))
         return ('cd lab/identify && uv run python -m spirob_identify calibrate '
                 f'--board-images {boards} --pattern {PATTERN[0]}x{PATTERN[1]} --square-mm 25 '
-                f'--plane-image {self.out / "plane.jpg"} --rest-image {self.out / "rest.jpg"} '
+                f'--table-images {tables} --board-thickness-mm <card thickness> --strip-height-mm 94,86 '
+                f'--camera-height-mm 515 --rest-image {self.out / "rest.jpg"} '
                 f'--out ../calibration/camera_720p.json')
 
 
@@ -228,9 +243,9 @@ def main():
     text = QLabel('Starting the camera on the Pi… (up to a minute)'); text.setWordWrap(True)
     text.setStyleSheet('font-size: 16px; padding: 6px')
     image = QLabel(); image.setAlignment(Qt.AlignCenter); image.setMinimumSize(960, 540)
-    keys = QLabel('Keys: S skip target · B back · P plane photo · R rest photo · Q quit')
+    keys = QLabel('Keys: S skip target · B back · P breadboard photo · N next step · R rest photo · Q quit')
     lay.addWidget(text); lay.addWidget(image, 1); lay.addWidget(keys)
-    for k, name in (('S', 'skip'), ('B', 'back'), ('P', 'plane'), ('R', 'rest')):
+    for k, name in (('S', 'skip'), ('B', 'back'), ('P', 'table'), ('N', 'next'), ('R', 'rest')):
         QShortcut(QKeySequence(k), win, activated=lambda n=name: guide.key(n))
     session = CameraSetupSession(rig)
     QShortcut(QKeySequence('Q'), win, activated=win.close)

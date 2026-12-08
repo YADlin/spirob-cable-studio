@@ -98,7 +98,7 @@ def load_campaign(root, njnt, camera_file=None, include_returns=False):
             skipped.append(dict(number=pose['number'], reason='silhouette samples, not named landmarks'))
             continue
         names = landmark_names(njnt, mode)
-        mm = camera.to_plane_mm(obs['points_px'])
+        mm = camera.to_plane_mm(obs['points_px'], names=ids)
         obs_mm = np.full((1, len(names), 2), np.nan)
         mask = np.zeros((1, len(names)), bool)
         for name, xy in zip(ids, mm):
@@ -142,7 +142,7 @@ def load_transient(path, camera, njnt, campaign, pose):
     obs = np.full((len(frames), len(names), 2), np.nan)
     mask = np.zeros((len(frames), len(names)), bool)
     for f, frame in enumerate(frames):
-        mm = camera.to_plane_mm(frame['points_px'])
+        mm = camera.to_plane_mm(frame['points_px'], names=frame['landmark_ids'])
         for name, xy in zip(frame['landmark_ids'], mm):
             if name in names:
                 obs[f, names.index(name)] = xy

@@ -64,16 +64,23 @@ def main(argv=None):
     f.add_argument('--fixed-from', help='fit_report.json of an earlier stage: its fitted values are held fixed')
     _common(f)
     k = sub.add_parser('calibrate', help='lens + bending-plane calibration from checkerboard photos (no robot motion)')
-    k.add_argument('--board-images', nargs='+', required=True, help='15-30 photos of the board at varied angles')
+    k.add_argument('--board-images', nargs='+', required=True,
+                   help='15-30 photos of the board at varied angles and positions, any height')
     k.add_argument('--pattern', required=True, help='inner corners, e.g. 9x6')
     k.add_argument('--square-mm', type=float, required=True)
-    k.add_argument('--plane-image', required=True, help='board lying flat at the marker-dot height')
+    k.add_argument('--table-images', nargs='+', required=True,
+                   help='1-3 photos of the board lying flat on the breadboard, any free area')
+    k.add_argument('--board-thickness-mm', type=float, default=0.,
+                   help='printed face above the breadboard when the board lies on it (card thickness)')
+    k.add_argument('--strip-height-mm', default='94,86',
+                   help='top of the black strip above the breadboard at base,tip (measured 8 Dec 2026: 94,86)')
+    k.add_argument('--camera-height-mm', type=float, help='your tape-measure height of the lens, for comparison')
     k.add_argument('--rest-campaign', help='campaign folder with a manually pointed pose at rest')
     k.add_argument('--rest-pose', type=int, help='pose number in --rest-campaign (default: first pose at rest)')
     k.add_argument('--rest-points', help='JSON {"j_002": [x, y], ..., "tip": [x, y]} of the robot at rest')
     k.add_argument('--rest-image', help='photo of the robot straight at rest: joints from the black centre strip')
     k.add_argument('--line-start', help='x,y near the top end of the black strip (default: the Lab comparison setup origin)')
-    k.add_argument('--ruler', help='x1,y1,x2,y2,length_mm of a ruler in the same plane')
+    k.add_argument('--ruler', help='x1,y1,x2,y2,length_mm[,height_mm] of a ruler (default: lying on the breadboard)')
     k.add_argument('--size', default='1280x720', help='expected image size')
     k.add_argument('--xml', default=str(DEFAULT_XML))
     k.add_argument('--out', required=True, help='calibration JSON to write (must not exist)')
@@ -138,7 +145,10 @@ def main(argv=None):
         pattern = tuple(int(v) for v in a.pattern.lower().split('x'))
         size = tuple(int(v) for v in a.size.lower().split('x'))
         ruler = [float(v) for v in a.ruler.split(',')] if a.ruler else None
-        cal = calibrate(sorted(a.board_images), pattern, a.square_mm, a.plane_image, rest, a.xml, ruler, size,
+        heights = tuple(float(v) for v in a.strip_height_mm.split(','))
+        cal = calibrate(sorted(a.board_images), pattern, a.square_mm, sorted(a.table_images), rest, a.xml,
+                        strip_heights_mm=heights, board_thickness_mm=a.board_thickness_mm, ruler=ruler,
+                        image_size=size, camera_height_mm=a.camera_height_mm,
                         provenance=dict(command=command, xml=str(a.xml), pattern=list(pattern),
                                         square_mm=a.square_mm, **source),
                         rest_image=a.rest_image, line_hint=hint)
