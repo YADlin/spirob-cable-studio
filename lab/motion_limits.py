@@ -58,6 +58,7 @@ def worker_limits(rests, difference_limit_mm):
 
         def jog_pair(self,deltas,speed):
             moves=[]
+            self.await_stationary([a.index for a in self.axes])   # brief twitch after settling: wait, don't refuse
             for a,delta in zip(self.axes,deltas):
                 a.idle();ref,travel=a.envelope()
                 count=a.cfg.target_count(a.cfg.offset_mm(a.count,ref)+finite(delta,'Jog'),ref,travel)

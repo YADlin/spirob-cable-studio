@@ -6,6 +6,12 @@ The laptop owns the motors and recording. Version 0.9.1. This update has recorde
 
 **Start with the [Operating manual](docs/OPERATING_MANUAL.html)** for installation, daily use, setup jogs, individual/mean actuation, point inspection, recovery and shutdown. The same manual is available from the application.
 
+## Live-to-sim identification
+
+`identify/` fits the model XML to recorded campaigns with CMA-ES on the GPU and scores it on held-out campaigns. It only reads campaign folders; it never commands the robot. It also holds the 720p lens + plane calibration (`spirob_identify calibrate`). See [identify/README.md](identify/README.md).
+
+**Record moves** (campaign window) keeps every frame and encoder sample of each move for fitting damping; **Measure recorded moves** turns them into `transient.json` (centre-line tracking of the black strip). Dot tracking now follows the model's element count (19 joints on the 1 Dec 2026 print).
+
 ## Mixed campaigns and return to start (0.9.1)
 
 Use **Campaign → Difference sweep…** for uniformly spaced poses between two cable-difference extremes. Use **Mixed / random… → Mixed** to combine difference, cable 1 only, cable 2 only and independent two-cable moves in one seeded journey.

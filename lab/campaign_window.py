@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QP
     QTableWidget,QTableWidgetItem,QHeaderView,QComboBox,QDoubleSpinBox,QSpinBox,QFileDialog,QCheckBox,QApplication)
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg,NavigationToolbar2QT
-from campaign import MODES,default_plan,expand_plan,CampaignRunner
+from campaign import MODES,default_plan,expand_plan,CampaignRunner,TransientRecorder
 from campaign_storage import CampaignStore,atomic,encoded
 from campaign_analysis import auto_measure,fit_campaign,add_per_pose,CampaignCancelled
 from campaign_surface import fit_surface,surface_is_current,render_overlays,FORMULA as SURFACE_FORMULA
@@ -40,6 +40,10 @@ class CampaignWindow(QDialog):
         self.dwell=self.number(2,0,30,1);row.addWidget(QLabel('Extra dwell [s]'));row.addWidget(self.dwell)
         cap=self.host.motion_profile['max_speed_mm_s']
         self.return_speed=self.number(min(1,cap),.05,cap,3);row.addWidget(QLabel('Return [mm/s]'));row.addWidget(self.return_speed)
+        self.record_moves=QCheckBox('Record moves')
+        self.record_moves.setToolTip('Also keep every camera frame and encoder sample during each move (not the final slow return), '
+            'for fitting damping in lab/identify. Up to 32 MiB per move, 1 GiB per campaign; never changes the motion.')
+        row.addWidget(self.record_moves);self.recorder=None
         self.preflight_button=QPushButton('Preflight');self.preflight_button.clicked.connect(self.preflight);row.addWidget(self.preflight_button)
         note=QLabel('Difference: x = full D, y = mean. Both: x = L₁, y = L₂. Cable 1/2 changes only its own length. Speeds in mm/s.\nIntervals >1: capture each interpolated step from the preceding row. First row is one capture. A final return to starting lengths is always added; STOP/fault cancels it.')
         note.setWordWrap(True);pl.addWidget(note)
@@ -58,6 +62,13 @@ class CampaignWindow(QDialog):
         self.next_button=QPushButton('Review next unfinished');self.next_button.clicked.connect(self.next_unfinished);controls.addWidget(self.next_button)
         self.exclude_button=QPushButton('Exclude / include selected');self.exclude_button.clicked.connect(self.exclude);controls.addWidget(self.exclude_button)
         self.dots_button=QPushButton('Measure marker dots');self.dots_button.clicked.connect(self.measure_dots);controls.addWidget(self.dots_button)
+        self.line_button=QPushButton('Measure centre line');self.line_button.clicked.connect(self.measure_line)
+        self.line_button.setToolTip('Joints from the black TPU centre strip (no markers) on every held-pose photo. '
+            'Poses with your points keep them unless "Replace my points" is ticked; centreline.json is saved beside them.')
+        controls.addWidget(self.line_button)
+        self.moves_button=QPushButton('Measure recorded moves');self.moves_button.clicked.connect(self.measure_moves)
+        self.moves_button.setToolTip('Joints from the black centre strip on every frame of the recorded moves -> poses/NNNN/transient.json for lab/identify (damping). No hardware.')
+        controls.addWidget(self.moves_button)
         self.dots_replace=QCheckBox('Replace my points');self.dots_replace.setToolTip('Off: poses with manual points keep them; dots are saved beside them (dots.json) and compared in dots_summary.csv.');controls.addWidget(self.dots_replace)
         self.poses=QTableWidget(0,5);self.poses.setHorizontalHeaderLabels(['Pose / image','Label','State','L₁, L₂ targets','Details'])
         self.poses.setSelectionBehavior(QTableWidget.SelectRows);self.poses.setSelectionMode(QTableWidget.SingleSelection)
@@ -276,12 +287,16 @@ class CampaignWindow(QDialog):
                 'automatic' if self.mode.currentIndex()==0 else 'manual')
             self.surface=None;self.draw_surface();self.joint_result=None;self.draw_joints()
             if self.mode.currentIndex()==1:self.host.analysis_mode_box.setCurrentIndex(1)
+            self.recorder=TransientRecorder() if self.record_moves.isChecked() else None
+            self.store.doc['record_moves']=bool(self.recorder);self.store.save()
             self.runner=CampaignRunner(plan,self.host.session.send,self.capture,self.changed)
             self.poses.setRowCount(0);self.runner.start();self.refresh_poses()
             self.host.command_status.setText('Campaign running. Stop / Hold aborts the sequence; captured poses are retained.')
         except Exception as exc:self.set_status('Campaign not started: '+str(exc))
 
     def changed(self,state,message):
+        if state=='ack' and self.recorder and self.runner:
+            self.recorder.start(self.runner.index,self.runner.plan['poses'][self.runner.index],self.runner.sent_t)
         self.set_status(message)
         self.host.campaign_status.setText(message)
         if self.store:
@@ -294,11 +309,24 @@ class CampaignWindow(QDialog):
             if self.store.doc['mode']=='automatic':QTimer.singleShot(0,lambda:self.analyse(True))
             else:self.set_status('Journey complete; starting cable lengths reached. Images retained for joint placement, shared k₂, then per-pose k₂. The return image is excluded by default.')
 
+    def on_video(self,item):
+        """Every video packet; only the move recorder uses it, and only while a campaign runs."""
+        if self.recorder and self.active:self.recorder.add(item)
+
     def capture(self,index,item,pose):
         store=self.store
+        record=self.recorder.finish(index) if self.recorder else None
         def work():
-            try:store.capture(index,item,pose);self.messages.put(('captured',(index,None)))
-            except Exception as exc:self.messages.put(('captured',(index,str(exc))))
+            try:store.capture(index,item,pose)
+            except Exception as exc:self.messages.put(('captured',(index,str(exc))));return
+            if record is not None:
+                # A move recording is optional evidence: failing to keep it never aborts the campaign.
+                try:
+                    info=store.save_transient(index,record)
+                    if not info['complete'] or info['truncated']:
+                        self.messages.put(('progress',f"Pose {index+1}: move recording incomplete ({info['frames']} frames)."))
+                except Exception as exc:self.messages.put(('progress',f'Pose {index+1}: move recording not kept: {exc}'))
+            self.messages.put(('captured',(index,None)))
         self.capture_worker=threading.Thread(target=work,daemon=True);self.capture_worker.start()
 
     def motor_event(self,event):
@@ -421,6 +449,38 @@ class CampaignWindow(QDialog):
             try:
                 from campaign_dots import measure_campaign_dots
                 self.messages.put(('dots',measure_campaign_dots(store,replace,progress,self.cancel)))
+            except Exception as exc:self.messages.put(('error',str(exc)))
+        self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+
+    def measure_line(self):
+        if self.quiescing or not self.store or self.active or self.busy:return
+        self.busy=True;self.cancel.clear();self.set_status('Measuring the black centre strip on saved photos; no hardware is used.')
+        store,replace=self.store,self.dots_replace.isChecked()
+        def progress(n,total,stage):self.messages.put(('progress',f'{stage}: {n}/{total}'))
+        def work():
+            try:
+                from centreline import measure_campaign_centreline
+                rows=measure_campaign_centreline(store,replace,progress,self.cancel)
+                ok=[r for r in rows if r.get('joints')];cmp=[r['median_px'] for r in rows if r.get('median_px') is not None]
+                self.messages.put(('moves',f'Centre line: {len(ok)}/{len(rows)} poses measured'+
+                    (f'; median distance to your joints {np.median(cmp):.1f} px over {len(cmp)} poses' if cmp else '')+
+                    '. Review centreline_overlay.jpg in each pose folder and centreline_summary.csv.'))
+            except Exception as exc:self.messages.put(('error',str(exc)))
+        self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+
+    def measure_moves(self):
+        if self.quiescing or not self.store or self.active or self.busy:return
+        if not any(p.get('transient') for p in self.store.doc['poses']):
+            self.set_status('This campaign has no recorded moves (tick Record moves before starting a campaign).');return
+        self.busy=True;self.cancel.clear();self.set_status('Measuring marker dots on recorded moves; no hardware is used.')
+        store=self.store
+        def progress(n,total,stage):self.messages.put(('progress',f'{stage}: {n}/{total}'))
+        def work():
+            try:
+                from campaign_transients import measure_transients
+                rows=measure_transients(store,progress,self.cancel)
+                ok=sum(r['measured'] for r in rows);tot=sum(r['frames'] for r in rows)
+                self.messages.put(('moves',f'Recorded moves: {len(rows)} moves, {ok}/{tot} frames measured; transient.json written in each pose folder.'))
             except Exception as exc:self.messages.put(('error',str(exc)))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
 
@@ -648,6 +708,7 @@ class CampaignWindow(QDialog):
                 if self.runner:self.runner.captured(*value)
                 self.refresh_poses()
             elif kind=='progress':self.set_status(value)
+            elif kind=='moves':self.busy=False;self.set_status(value)
             elif kind=='fit':self.busy=False;self.refresh_poses();self.draw();self.set_status('Shared baseline finished and saved. Review it, then choose 2. Fit each pose.')
             elif kind=='dots':
                 self.busy=False;self.refresh_poses();self.draw()

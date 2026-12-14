@@ -1,0 +1,26 @@
+[project]
+name = "spirob-identify"
+version = "0.1.0"
+description = "Live-to-sim identification of the SpiRob MuJoCo model from recorded Lab campaigns (CMA-ES, batched MuJoCo-Warp rollouts)"
+requires-python = ">=3.12,<3.13"
+# Same physics versions as spirob-mjlab, so the fitted XML behaves identically in the RL environment.
+dependencies = [
+  "mujoco==3.8.1",
+  "mujoco-warp==3.8.1",
+  "warp-lang==1.14.0",
+  "numpy==2.5.2",
+  "scipy==1.18.0",
+  "Pillow==12.3.0",
+  "matplotlib==3.11.1",
+  "opencv-python-headless==5.0.0.93",
+  "scikit-image==0.26.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

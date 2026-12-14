@@ -51,11 +51,25 @@ class RigTests(unittest.TestCase):
     def test_jog_more_than_half_mm_and_two_mm_without_rest(self):
         self.enable(); self.r.jog(0,10,10); self.settle()
         self.assertAlmostEqual(self.r.axes[0].snapshot()['connection_mm'],10,delta=.001)
+        self.assertEqual(self.drives[0].motor_rpm,self.cfg.axes[0].rpm_for_speed(10))   # 10 mm lasts 1 s at 10 mm/s
         self.r.jog(0,5,10); self.settle()
         self.assertAlmostEqual(self.r.axes[0].snapshot()['connection_mm'],15,delta=.002)
         self.assertIsNone(self.r.axes[0].rest)
         self.assertAlmostEqual(self.r.axes[1].snapshot()['connection_mm'],0)
-        self.assertEqual(self.drives[0].motor_rpm,self.cfg.axes[0].rpm_for_speed(10))
+        self.assertEqual(self.drives[0].motor_rpm,self.cfg.axes[0].rpm_for_speed(5))    # 5 mm: slowed to last 1 s
+
+    def test_short_fast_moves_are_slowed_never_sped_up(self):
+        from spirob_cable.model import move_speed
+        self.assertEqual(move_speed(20, 24), 20)        # long enough: full speed
+        self.assertEqual(move_speed(20, 12.5), 12.5)    # 8 Dec 2026: ran at 40 mm/s when commanded 20
+        self.assertEqual(move_speed(20, .5), 5)         # tiny jog at 20 mm/s: 5 mm/s
+        self.assertEqual(move_speed(3, .5), 3)          # slow moves untouched
+        self.enable(); self.r.jog(0,1,20)
+        self.assertEqual(self.drives[0].motor_rpm,self.cfg.axes[0].rpm_for_speed(5))
+        names=[c.args[0] for c in self.log.event.call_args_list]
+        self.assertIn('speed_limited',names); self.settle()
+        self.r.jog(0,25,20)
+        self.assertEqual(self.drives[0].motor_rpm,self.cfg.axes[0].rpm_for_speed(20))
 
     def test_setup_envelope_is_from_connection_and_survives_reenable(self):
         self.enable(); self.r.jog(0,60,20); self.settle()
@@ -216,11 +230,29 @@ class RigTests(unittest.TestCase):
         setter=self.drives[0].set_speed
         def interrupted(rpm,cancel): setter(rpm,cancel); stop[0]=True; return False
         self.drives[0].set_speed=interrupted
-        with self.assertRaises(Cancelled): self.r.jog(0,5,10)
+        # 15 mm at 10 mm/s keeps its speed (lasts 1.5 s), so a speed change is needed.
+        with self.assertRaises(Cancelled): self.r.jog(0,15,10)
         self.assertFalse(self.r.axes[0].speed_verified)
         stop[0]=False; self.r.stop_all(); self.settle()
         self.drives[0].set_speed=Mock(wraps=setter); self.r.jog(0,1,5)
         self.drives[0].set_speed.assert_called_once()
+
+    def test_brief_twitch_after_settling_waits_instead_of_refusing(self):
+        self.ready(); a=self.r.axes[0]; c=a.count
+        a.stable.clear(); a.stable.extend([c, c+20, c])           # 8 Dec 2026: a 20-count twitch at hold
+        polls=Mock(wraps=self.r.poll_all); self.r.poll_all=polls
+        self.r.jog(0,2,5)
+        self.assertEqual(a.state,'MOVING')
+        self.assertLessEqual(polls.call_count, 8 + 3)
+
+    def test_never_stationary_is_still_refused_after_a_bounded_wait(self):
+        self.ready(); a=self.r.axes[0]
+        a.stationary=Mock(side_effect=Rejected('Cable 1: waiting for three stable samples'))
+        polls=Mock(wraps=self.r.poll_all); self.r.poll_all=polls
+        with self.assertRaises(Rejected):
+            self.r.jog(0,2,5)
+        self.assertEqual(polls.call_count, 8)
+        self.assertEqual(a.state,'HOLDING')                        # nothing was sent
 
     def test_unknown_physical_length_blocks_mean_control_but_allows_jog(self):
         self.enable(); self.r.set_rest(0,None); self.r.set_rest(1,None)

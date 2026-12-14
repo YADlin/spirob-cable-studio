@@ -28,7 +28,8 @@ def manual_centres(observation):
     if observation.get('landmark_mode') != 'joints' or not ids:
         return {}
     pts = dict(zip(ids, observation['points_px']))
-    order = [f'j_{i:03d}' for i in range(2, 22)] + ['tip']
+    joints = sorted(i for i in ids if i.startswith('j_'))      # j_002 … j_N, whatever the model size
+    order = joints + ['tip']
     out = {}
     for a, b in zip(order[:-1], order[1:]):
         if a in pts and b in pts:

@@ -112,7 +112,12 @@ def main():
         if reason=='return_stop':r.index=len(plan['poses'])-1
         r.tick(remote,0,item(0,initial));r.event(dict(type='accepted',id=r.command_id))
         if reason in ('stop','return_stop'):r.abort('STOP')
-        elif reason=='stale':r.tick(remote,2,item(0,initial))
+        elif reason=='stale':
+            r.tick(remote,2,item(0,initial));assert r.state=='moving'          # brief: paused, not aborted
+            now[0]=1.;r.tick(remote,0,item(1.,initial));assert r.stale_since is None   # fresh again
+            now[0]=1.5;r.tick(remote,2,item(1.5,initial));now[0]=4.4;r.tick(remote,2,item(4.4,initial))
+            assert r.state=='moving' and len(sent)==1                         # 2.9 s stale: still paused, nothing sent
+            now[0]=4.6;r.tick(remote,2,item(4.6,initial))                       # 3.1 s stale: aborts
         elif reason=='closed':r.event(dict(type='closing',message='session timeout'))
         elif reason=='write':
             now[0]=3;r.tick(remote,0,item(3,plan['poses'][0]['lengths_mm']));r.captured(0,'disk full')

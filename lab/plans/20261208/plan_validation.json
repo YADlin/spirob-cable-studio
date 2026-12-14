@@ -1,0 +1,222 @@
+{
+  "rows": [
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 0.05,
+      "s2": 0.05,
+      "steps": 1,
+      "label": "Initial rest reference"
+    },
+    {
+      "mode": "Both cables",
+      "x": 229.2,
+      "y": 273.282,
+      "s1": 4.467,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Validation pose 1: cable 1 20.8 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 242.1,
+      "y": 260.824,
+      "s1": 8.0,
+      "s2": 7.726,
+      "steps": 1,
+      "label": "Validation pose 2: cable 1 7.9 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 272.898,
+      "y": 229.6,
+      "s1": 2.959,
+      "s2": 3.0,
+      "steps": 1,
+      "label": "Validation pose 3: cable 0 20.4 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 230.6,
+      "y": 271.949,
+      "s1": 2.996,
+      "s2": 3.0,
+      "steps": 1,
+      "label": "Validation pose 4: cable 1 19.4 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 265.406,
+      "y": 237.4,
+      "s1": 8.0,
+      "s2": 7.941,
+      "steps": 1,
+      "label": "Validation pose 5: cable 0 12.6 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 241.1,
+      "y": 261.804,
+      "s1": 2.988,
+      "s2": 3.0,
+      "steps": 1,
+      "label": "Validation pose 6: cable 1 8.9 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 237.9,
+      "y": 264.923,
+      "s1": 3.0,
+      "s2": 2.924,
+      "steps": 1,
+      "label": "Validation pose 7: cable 1 12.1 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 266.955,
+      "y": 235.8,
+      "s1": 4.988,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Validation pose 8: cable 0 14.2 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 231.2,
+      "y": 271.376,
+      "s1": 8.0,
+      "s2": 7.96,
+      "steps": 1,
+      "label": "Validation pose 9: cable 1 18.8 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 227.4,
+      "y": 274.99,
+      "s1": 5.0,
+      "s2": 4.755,
+      "steps": 1,
+      "label": "Validation pose 10: cable 1 22.6 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 259.645,
+      "y": 243.3,
+      "s1": 3.0,
+      "s2": 2.948,
+      "steps": 1,
+      "label": "Validation pose 11: cable 0 6.7 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 245.6,
+      "y": 257.377,
+      "s1": 4.989,
+      "s2": 5.0,
+      "steps": 1,
+      "label": "Validation pose 12: cable 1 4.4 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 266.278,
+      "y": 236.5,
+      "s1": 2.971,
+      "s2": 3.0,
+      "steps": 1,
+      "label": "Validation pose 13: cable 0 13.5 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 228.8,
+      "y": 273.662,
+      "s1": 5.0,
+      "s2": 4.958,
+      "steps": 1,
+      "label": "Validation pose 14: cable 1 21.2 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 236.5,
+      "y": 266.28,
+      "s1": 5.0,
+      "s2": 4.793,
+      "steps": 1,
+      "label": "Validation pose 15: cable 1 13.5 mm"
+    },
+    {
+      "mode": "Both cables",
+      "x": 269.458,
+      "y": 233.2,
+      "s1": 9.963,
+      "s2": 10.0,
+      "steps": 1,
+      "label": "Validation step: cable 0 to 16.8 mm at 10 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 10.0,
+      "s2": 8.634,
+      "steps": 1,
+      "label": "Validation step back to rest"
+    },
+    {
+      "mode": "Both cables",
+      "x": 240.4,
+      "y": 262.488,
+      "s1": 9.6,
+      "s2": 12.488,
+      "steps": 1,
+      "label": "Validation step: cable 1 to 9.6 mm at 12.5 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 9.6,
+      "s2": 12.488,
+      "steps": 1,
+      "label": "Validation step back to rest"
+    },
+    {
+      "mode": "Both cables",
+      "x": 230.8,
+      "y": 271.758,
+      "s1": 8.824,
+      "s2": 10.0,
+      "steps": 1,
+      "label": "Validation step: cable 1 to 19.2 mm at 10 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 8.824,
+      "s2": 10.0,
+      "steps": 1,
+      "label": "Validation step back to rest"
+    },
+    {
+      "mode": "Both cables",
+      "x": 260.136,
+      "y": 242.8,
+      "s1": 10.136,
+      "s2": 7.2,
+      "steps": 1,
+      "label": "Validation step: cable 0 to 7.2 mm at 10.1 mm/s"
+    },
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 10.136,
+      "s2": 7.2,
+      "steps": 1,
+      "label": "Validation step back to rest"
+    }
+  ],
+  "dwell_s": 2.0,
+  "return_speed_mm_s": 2.0
+}

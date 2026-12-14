@@ -109,12 +109,21 @@ def held_packet(packet, target, window, max_gap=.65, tolerance=.5):
     except (ValueError,KeyError,TypeError):return False
 
 
+STALE_GRACE_S = 3.
+
+
 class CampaignRunner:
-    """tick/event/captured are GUI-thread calls; disk capture is acknowledged later."""
-    def __init__(self, plan, send, capture, changed=None, clock=time.monotonic):
+    """tick/event/captured are GUI-thread calls; disk capture is acknowledged later.
+
+    Stale camera/encoder data pauses the journey (no new command, no capture) and aborts only
+    if it stays stale for longer than stale_grace_s. On the Pi rig (8 Dec 2026) frames arrive a
+    median 0.42 s old and briefly reach 1.0–1.3 s when an encoder read is slow; a single such
+    tick used to abort the campaign. Faults, lost enable/reference, a changed session and STOP
+    still abort at once."""
+    def __init__(self, plan, send, capture, changed=None, clock=time.monotonic, stale_grace_s=STALE_GRACE_S):
         self.plan=copy.deepcopy(plan);self.send=send;self.capture=capture;self.changed=changed or (lambda *_:None);self.clock=clock
         self.state='idle';self.index=0;self.message='Ready';self.command_id=None;self.sent_t=None
-        self.events=deque(maxlen=1500)
+        self.events=deque(maxlen=1500);self.stale_grace_s=float(stale_grace_s);self.stale_since=None;self.stale_count=0
 
     @property
     def active(self):return self.state in ('next','ack','moving','saving')
@@ -144,16 +153,37 @@ class CampaignRunner:
             if event['type']=='rejected':self.abort('Command rejected: '+event.get('message',''));return
             if event['type']=='accepted':self.update('moving','Waiting for target arrival, stable encoders and dwell')
 
+    @staticmethod
+    def stale_reason(remote_age, item, max_age):
+        """Why the latest camera/encoder data is too old to act on, or None."""
+        if remote_age>1.5:return f'motor status {remote_age:.1f} s old'
+        if not item:return f'no camera frame younger than {max_age:g} s'
+        if item['displayed_age_s']>max_age:return f"camera frame {item['displayed_age_s']:.2f} s old"
+        ages=item['packet'].get('motor_age_s',[None,None])
+        if any(v is None or not -.1<=v<=max_age for v in ages):
+            return 'encoder samples '+', '.join('missing' if v is None else f'{v:.2f} s' for v in ages)+' old'
+        return None
+
     def tick(self, remote, remote_age, item, max_age=1., max_gap=.65):
         if not self.active:return
         now=self.clock()
-        if remote_age>1.5 or not item or item['displayed_age_s']>max_age:
-            self.abort('Fresh camera and motor status lost. Completed poses retained.');return
+        stale=self.stale_reason(remote_age,item,max_age)
+        if stale:
+            if self.stale_since is None:
+                self.stale_since=now;self.stale_count+=1
+                self.events.append(dict(state='stale',pose=self.index+1,message='Paused: '+stale,monotonic_s=now))
+            if now-self.stale_since>self.stale_grace_s:
+                self.abort(f'Fresh camera and motor status lost for {now-self.stale_since:.1f} s ({stale}). '
+                           'Completed poses retained.')
+            return                                  # pause: no new command and no capture on stale data
+        if self.stale_since is not None:
+            self.events.append(dict(state='fresh',pose=self.index+1,message=f'Fresh again after {now-self.stale_since:.2f} s',
+                                    monotonic_s=now))
+            self.stale_since=None
         packet=item['packet']
         if self.plan.get('session') and (packet.get('session')!=self.plan['session'] or remote.get('session',self.plan['session'])!=self.plan['session']):
             self.abort('Camera and motor session identity changed.');return
-        if (not packet.get('motor_active') or packet.get('state') not in ('STREAMING','RECORDING') or
-            any(v is None or not -.1<=v<=max_age for v in packet.get('motor_age_s',[None,None]))):
+        if not packet.get('motor_active') or packet.get('state') not in ('STREAMING','RECORDING'):
             self.abort('Enabled, referenced encoder feedback lost.');return
         axes=remote.get('axes',[])
         if len(axes)!=2 or any(not a.get('enabled') or a.get('rest_count') is None or a.get('state') in ('FAULT','DISABLED') for a in axes):
@@ -192,3 +222,46 @@ class CampaignRunner:
             message='Journey complete — starting cable lengths reached; all poses retained' if self.plan.get('return_to_start') else 'Journey complete — all poses retained'
             self.update('complete',message)
         else:self.update('next','Saved; preparing the next waypoint')
+
+
+class TransientRecorder:
+    """Every camera frame and encoder sample of one campaign move (for fitting damping).
+
+    Fed from the Lab's video reader on the GUI thread (every packet, ~poll_hz). Purely
+    passive: it never sends a command, never blocks acquisition and never aborts the
+    campaign. The window runs from just before the command to travel + settle + post_s;
+    the slow return to the campaign start is not recorded. Bounded per move.
+    """
+    def __init__(self, max_bytes=32*1048576, pre_s=.3, post_s=1.):
+        self.max_bytes=int(max_bytes);self.pre_s=float(pre_s);self.post_s=float(post_s)
+        self.active=False;self.index=None
+
+    def start(self, index, pose, sent_t):
+        self.active=pose.get('role')!='return' and sent_t is not None
+        self.index=index;self.sent_t=sent_t
+        self.frames=[];self.motor={};self.bytes=0;self.truncated=False;self.seen=set();self.rest=None
+        if self.active:
+            self.t0=sent_t-self.pre_s
+            self.t1=sent_t+pose['travel_s']+pose['settle_s']+self.post_s
+
+    def add(self, item):
+        if not self.active:return
+        import base64
+        packet=item['packet'];t=packet.get('t_s')
+        if packet.get('rest_lengths_mm') is not None:self.rest=list(packet['rest_lengths_mm'])
+        for r in packet.get('motor',()):
+            if self.t0-1<=r['t_s']<=self.t1+1:self.motor[(r['axis'],r['t_s'])]=dict(r)
+        if t is None or not self.t0<=t<=self.t1 or packet.get('frame_index') in self.seen or 'image_b64' not in packet:return
+        jpeg=base64.b64decode(packet['image_b64'])
+        if self.bytes+len(jpeg)>self.max_bytes:self.truncated=True;return
+        self.seen.add(packet['frame_index']);self.bytes+=len(jpeg)
+        self.frames.append(dict(frame_index=int(packet['frame_index']),t_s=float(t),jpeg=jpeg))
+
+    def finish(self, index):
+        """The recorded move for pose `index`, or None if nothing was recorded."""
+        if not self.active or index!=self.index:return None
+        self.active=False
+        frames=sorted(self.frames,key=lambda f:f['t_s'])
+        return dict(index=index,sent_t_s=self.sent_t,window_s=[self.t0,self.t1],frames=frames,
+                    motor=sorted(self.motor.values(),key=lambda r:(r['t_s'],r['axis'])),rest_lengths_mm=self.rest,
+                    truncated=self.truncated,complete=bool(frames) and frames[-1]['t_s']>=self.t1-.5)
