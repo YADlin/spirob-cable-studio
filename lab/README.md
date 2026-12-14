@@ -6,15 +6,11 @@ The laptop owns the motors and recording. Version 0.9.1. This update has recorde
 
 **Start with the [Operating manual](docs/OPERATING_MANUAL.html)** for installation, daily use, setup jogs, individual/mean actuation, point inspection, recovery and shutdown. The same manual is available from the application.
 
-## Live-to-sim identification (feature/live-sim-id)
+## Live-to-sim identification
 
 `identify/` fits the model XML to recorded campaigns with CMA-ES on the GPU and scores it on held-out campaigns. It only reads campaign folders; it never commands the robot. It also holds the 720p lens + plane calibration (`spirob_identify calibrate`). See [identify/README.md](identify/README.md).
 
-**Record moves** (campaign window) keeps every frame and encoder sample of each move for fitting damping; **Measure recorded moves** turns them into `transient.json` with marker dots. Dot tracking now follows the model's element count (19 joints on the 1 Dec 2026 print).
-
-## RL egg knockdown (feature branch)
-
-An **RL** tab runs an exported `spirob-mjlab` knockdown policy (camera + encoders only) with Dry run, Arm, Run episode, Stop / Hold and Return to start. Workstation-only; no WSL redeploy. Read [docs/RL_KNOCKDOWN.md](docs/RL_KNOCKDOWN.md) before arming.
+**Record moves** (campaign window) keeps every frame and encoder sample of each move for fitting damping; **Measure recorded moves** turns them into `transient.json` (centre-line tracking of the black strip). Dot tracking now follows the model's element count (19 joints on the 1 Dec 2026 print).
 
 ## Mixed campaigns and return to start (0.9.1)
 
