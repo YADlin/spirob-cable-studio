@@ -109,12 +109,21 @@ def held_packet(packet, target, window, max_gap=.65, tolerance=.5):
     except (ValueError,KeyError,TypeError):return False
 
 
+STALE_GRACE_S = 3.
+
+
 class CampaignRunner:
-    """tick/event/captured are GUI-thread calls; disk capture is acknowledged later."""
-    def __init__(self, plan, send, capture, changed=None, clock=time.monotonic):
+    """tick/event/captured are GUI-thread calls; disk capture is acknowledged later.
+
+    Stale camera/encoder data pauses the journey (no new command, no capture) and aborts only
+    if it stays stale for longer than stale_grace_s. On the Pi rig (8 Dec 2026) frames arrive a
+    median 0.42 s old and briefly reach 1.0–1.3 s when an encoder read is slow; a single such
+    tick used to abort the campaign. Faults, lost enable/reference, a changed session and STOP
+    still abort at once."""
+    def __init__(self, plan, send, capture, changed=None, clock=time.monotonic, stale_grace_s=STALE_GRACE_S):
         self.plan=copy.deepcopy(plan);self.send=send;self.capture=capture;self.changed=changed or (lambda *_:None);self.clock=clock
         self.state='idle';self.index=0;self.message='Ready';self.command_id=None;self.sent_t=None
-        self.events=deque(maxlen=1500)
+        self.events=deque(maxlen=1500);self.stale_grace_s=float(stale_grace_s);self.stale_since=None;self.stale_count=0
 
     @property
     def active(self):return self.state in ('next','ack','moving','saving')
@@ -144,16 +153,37 @@ class CampaignRunner:
             if event['type']=='rejected':self.abort('Command rejected: '+event.get('message',''));return
             if event['type']=='accepted':self.update('moving','Waiting for target arrival, stable encoders and dwell')
 
+    @staticmethod
+    def stale_reason(remote_age, item, max_age):
+        """Why the latest camera/encoder data is too old to act on, or None."""
+        if remote_age>1.5:return f'motor status {remote_age:.1f} s old'
+        if not item:return f'no camera frame younger than {max_age:g} s'
+        if item['displayed_age_s']>max_age:return f"camera frame {item['displayed_age_s']:.2f} s old"
+        ages=item['packet'].get('motor_age_s',[None,None])
+        if any(v is None or not -.1<=v<=max_age for v in ages):
+            return 'encoder samples '+', '.join('missing' if v is None else f'{v:.2f} s' for v in ages)+' old'
+        return None
+
     def tick(self, remote, remote_age, item, max_age=1., max_gap=.65):
         if not self.active:return
         now=self.clock()
-        if remote_age>1.5 or not item or item['displayed_age_s']>max_age:
-            self.abort('Fresh camera and motor status lost. Completed poses retained.');return
+        stale=self.stale_reason(remote_age,item,max_age)
+        if stale:
+            if self.stale_since is None:
+                self.stale_since=now;self.stale_count+=1
+                self.events.append(dict(state='stale',pose=self.index+1,message='Paused: '+stale,monotonic_s=now))
+            if now-self.stale_since>self.stale_grace_s:
+                self.abort(f'Fresh camera and motor status lost for {now-self.stale_since:.1f} s ({stale}). '
+                           'Completed poses retained.')
+            return                                  # pause: no new command and no capture on stale data
+        if self.stale_since is not None:
+            self.events.append(dict(state='fresh',pose=self.index+1,message=f'Fresh again after {now-self.stale_since:.2f} s',
+                                    monotonic_s=now))
+            self.stale_since=None
         packet=item['packet']
         if self.plan.get('session') and (packet.get('session')!=self.plan['session'] or remote.get('session',self.plan['session'])!=self.plan['session']):
             self.abort('Camera and motor session identity changed.');return
-        if (not packet.get('motor_active') or packet.get('state') not in ('STREAMING','RECORDING') or
-            any(v is None or not -.1<=v<=max_age for v in packet.get('motor_age_s',[None,None]))):
+        if not packet.get('motor_active') or packet.get('state') not in ('STREAMING','RECORDING'):
             self.abort('Enabled, referenced encoder feedback lost.');return
         axes=remote.get('axes',[])
         if len(axes)!=2 or any(not a.get('enabled') or a.get('rest_count') is None or a.get('state') in ('FAULT','DISABLED') for a in axes):

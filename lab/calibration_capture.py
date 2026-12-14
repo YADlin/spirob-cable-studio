@@ -215,13 +215,16 @@ class CaptureGuide:
         return path
 
     def command(self):
-        boards = ' '.join(str(p) for p in sorted(self.out.glob('board_*.jpg')))
-        tables = ' '.join(str(p) for p in sorted(self.out.glob('table_*.jpg')))
-        return ('cd lab/identify && uv run python -m spirob_identify calibrate '
+        """The calibrate command with full paths, so it runs from any folder."""
+        lab = Path(__file__).resolve().parent
+        out = self.out.resolve()
+        boards = ' '.join(str(p) for p in sorted(out.glob('board_*.jpg')))
+        tables = ' '.join(str(p) for p in sorted(out.glob('table_*.jpg')))
+        return (f'cd {lab / "identify"} && uv run python -m spirob_identify calibrate '
                 f'--board-images {boards} --pattern {PATTERN[0]}x{PATTERN[1]} --square-mm 25 '
                 f'--table-images {tables} --board-thickness-mm <card thickness> --strip-height-mm 94,86 '
-                f'--camera-height-mm 515 --rest-image {self.out / "rest.jpg"} '
-                f'--out ../calibration/camera_720p.json')
+                f'--camera-height-mm 515 --rest-image {out / "rest.jpg"} '
+                f'--out {lab / "calibration" / "camera_720p.json"}')
 
 
 def main():

@@ -23,6 +23,7 @@ from spirob_analysis.model import SpiRobModel
 
 XML = 'model/spirob_robot.xml'
 cfg = json.loads(Path('config.json').read_text()); cfg['model'] = XML
+cfg.pop('camera_calibration', None)            # synthetic camera: the rig's real calibration does not apply
 fit = json.loads(Path('calibration/new_model_initial.json').read_text())
 engine = Comparator(cfg, fit)
 PPM = engine.p['pixels_per_m']

@@ -60,7 +60,14 @@ Guided photos: `lab/calibration_capture.py` (camera only). Board:
    breadboard at the base and 86 mm at the tip. Every point is mapped at its own height.
    One plane at 90 mm instead costs up to 1.7 mm on a curled pose (synthetic test); a plane at
    the robot's mid-height (79–81 mm) about 4 mm at the base.
-4. **Rest photo**: the robot straight at rest; joints from the black strip, rigid fit to the model.
+4. **Rest photo**: the robot at rest. Joints come from the black strip; the robot frame comes from
+   the clamped base only (origin j_002, direction through j_002 … j_005), because a soft body need
+   not rest straight (8 Dec 2026: an 8.7 mm sideways bow at the tip).
+5. **Strip as ruler**: the breadboard plane is shifted along its normal until the rest strip
+   measures its known length (245.2 mm). This absorbs small errors in card thickness and strip
+   heights; more than ±10 mm is refused. On 8 Dec 2026: +4.45 mm (`--no-strip-scale` turns it off).
+   The breadboard holes are not a usable ruler: they are deep, and the dark blob seen is their
+   interior, so their spacing reads 2–5 % short depending on position.
 
 ```bash
 uv run python -m spirob_identify calibrate --board-images photos/board_*.jpg --pattern 9x6 --square-mm 25 \

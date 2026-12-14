@@ -42,8 +42,13 @@ class Spec:
 
 
 class ParamSet:
-    def __init__(self, mjm, stages='A', smooth_sd=0.25):
+    def __init__(self, mjm, stages='A', smooth_sd=0.25, campaigns=None):
+        """campaigns: give each campaign its own rest bend of the body. 8 Dec 2026: the robot rested
+        bent +12.5 deg in one session and about -3 deg in the next, and that bend added to every pose
+        on BOTH sides (both bent 6.2 deg per mm of pull): a set of the TPU body, not a cable offset
+        (in the model the lengthened cable is slack, so an offset only shifts the pulled side)."""
         self.mjm = mjm
+        self.campaigns = list(campaigns or [])
         self.njnt = mjm.njnt
         self.k_xml = mjm.jnt_stiffness.copy()
         self.d_xml = mjm.dof_damping.copy()
@@ -70,6 +75,13 @@ class ParamSet:
         for c in (0, 1):
             specs.append(Spec(f'offset_{c}_mm', 'A', 0., -15., 15., None, 'mm',
                               f'cable {c}: rest-length error'))
+        for name in self.campaigns:
+            specs.append(Spec(f'rest_bend_deg@{name}', 'A', 0., -45., 45., None, 'deg',
+                              f'rest bend of the body in campaign {name} (spring rest angles; the TPU takes a set)'))
+        # A rest bend is spread over the joints in proportion to their compliance (as a pull would bend them).
+        comp = 1. / self.k_xml[1:]
+        self.bend_weights = comp / comp.sum()
+        self.qpos_spring_xml = mjm.qpos_spring.copy()
         # Bend ~ cable travel / moment arm, so held shapes fix only gain/arm: the routing scale is
         # an optional stage R (fit it only with the gain fixed from an independent measurement).
         for c in (0, 1):
@@ -102,6 +114,12 @@ class ParamSet:
         # The damping law replaces the XML damping once stage B is fitted or fixed from a fit.
         self.damping_law = bool(set(stages) & set('BF')) or any(
             s.stage in 'BF' and s.name in (fixed or {}) for s in self.all_specs)
+
+    def set_active(self, names, fixed=None):
+        """Activate exactly these parameters (by name); everything else at `fixed` or the XML."""
+        self.set_stages(self.stages, fixed)
+        by = {s.name: s for s in self.all_specs}
+        self.active = [by[n] for n in names]
 
     # Vectors ---------------------------------------------------------------
     @property
@@ -148,9 +166,24 @@ class ParamSet:
         gain = np.tile(self.gain_xml, (C, 1, 1)); gain[:, :, 0] = kp[:, None]
         bias = np.tile(self.bias_xml, (C, 1, 1)); bias[:, :, 1] = -kp[:, None]
         bias[:, :, 2] = self.bias_xml[None, :, 2] * np.sqrt(kp[:, None] / self.gain_xml[None, :, 0])
+        bends = {n: np.radians(p[f'rest_bend_deg@{n}']) for n in self.campaigns}
         return dict(jnt_stiffness=k, dof_damping=d, dof_frictionloss=fr, site_pos=site,
                     actuator_gainprm=gain, actuator_biasprm=bias), dict(
-            gain=np.stack([p['gain_0'], p['gain_1']], 1), offset_mm=np.stack([p['offset_0_mm'], p['offset_1_mm']], 1))
+            gain=np.stack([p['gain_0'], p['gain_1']], 1), offset_mm=np.stack([p['offset_0_mm'], p['offset_1_mm']], 1),
+            rest_bend_rad_by_campaign=bends)
+
+    @staticmethod
+    def offset_for(transmission, campaign, c):
+        """Cable offsets [mm] of candidate c (shared by all campaigns)."""
+        return transmission['offset_mm'][c]
+
+    def spring_ref(self, transmission, campaign, c):
+        """Spring rest angles (qpos_spring) of candidate c for a segment of `campaign`."""
+        q = self.qpos_spring_xml.copy()
+        bend = (transmission.get('rest_bend_rad_by_campaign') or {}).get(campaign)
+        if bend is not None:
+            q[1:] += bend[c] * self.bend_weights
+        return q
 
     def apply_cpu(self, mjm, x):
         """Write one parameter vector into a CPU MjModel (for cross-checks and export)."""

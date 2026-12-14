@@ -93,12 +93,19 @@ def make_truth(params, seed=3, stages='A'):
     return x
 
 
-def synthesize(mjm, params, truth, segments, noise_mm, seed=11, settle_s=2.0, antagonist='slack'):
+def synthesize(mjm, params, truth, segments, noise_mm, seed=11, settle_s=2.0, antagonist='slack', engine='gpu',
+               xml=None):
     """Fill the segments' observations from the truth, plus Gaussian noise per axis."""
     rng = np.random.default_rng(seed)
     xt = np.array([truth[n] for n in params.names])
-    ev = Evaluator(mjm, params, segments, sigma=noise_mm, n_candidates=1, settle_s=settle_s, antagonist=antagonist)
+    if engine == 'cpu':
+        from .cpu import CpuEvaluator
+        ev = CpuEvaluator(mjm, params, segments, noise_mm, 1, settle_s=settle_s, antagonist=antagonist, xml=xml)
+    else:
+        ev = Evaluator(mjm, params, segments, sigma=noise_mm, n_candidates=1, settle_s=settle_s, antagonist=antagonist)
     preds, _ = ev.predictions(xt[None])
+    if hasattr(ev, 'close'):
+        ev.close()
     for seg, p in zip(segments, preds[0]):
         if not p['ok']:
             raise RuntimeError(f'Truth failed to settle on segment {seg.label}.')

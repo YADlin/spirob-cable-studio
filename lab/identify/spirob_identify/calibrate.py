@@ -145,6 +145,26 @@ def strip_model(xml, start_height_mm, tip_height_mm, start_to_j002_mm=None):
                         'from its top end (in the clamp) to the tip.')
 
 
+def base_frame(cam, table_xy, names, n_base=4):
+    """Breadboard (x, y) -> model frame from the clamped base: origin at j_002, backbone
+    direction through j_002 … j_005, lateral side fixed so that model → image keeps the
+    handedness of the Lab's overlay (model +x right, +y down for an unrotated view), which
+    is what the Lab's cable mapping was set against."""
+    from .camera import project_table
+    q = np.asarray(table_xy, float)[:n_base]
+    origin = q[0]
+    c = q - q.mean(0)
+    y = np.linalg.svd(c)[2][0]
+    if (q[-1] - q[0]) @ y < 0:
+        y = -y
+    x = np.array([y[1], -y[0]])
+    h = cam.strip_height(cam.arc_of(names[0]))
+    o_px, x_px, y_px = project_table(cam, [origin, origin + 10 * x, origin + 10 * y], h)
+    if np.linalg.det(np.c_[x_px - o_px, y_px - o_px]) < 0:
+        x = -x
+    return np.array([[x[0], x[1], -x @ origin], [y[0], y[1], -y @ origin]])
+
+
 def rest_points_from_image(rest_image, cam, xml, line_hint):
     """Rest joints from the black TPU strip, arc length in true mm at the strip's heights."""
     from .lab import LAB  # noqa: F401  (Lab on sys.path)
@@ -162,7 +182,7 @@ def rest_points_from_image(rest_image, cam, xml, line_hint):
 
 def calibrate(board_images, pattern, square_mm, table_images, rest_px, xml, strip_heights_mm=(94., 86.),
               board_thickness_mm=0., ruler=None, image_size=None, min_views=10, provenance=None,
-              rest_image=None, line_hint=None, camera_height_mm=None):
+              rest_image=None, line_hint=None, camera_height_mm=None, strip_scale=True, max_shift_mm=10.):
     from .camera import CameraMap
     sizes, views, used, rejected = set(), [], [], []
     for path in list(board_images) + list(table_images):
@@ -193,19 +213,43 @@ def calibrate(board_images, pattern, square_mm, table_images, rest_px, xml, stri
     line = None
     if rest_image is not None:
         rest_px, line = rest_points_from_image(rest_image, cam, xml, line_hint)
+        if strip_scale:
+            # The strip is a ruler of known length (245.2 mm, inextensible) lying at exactly the
+            # heights that matter. Shift the breadboard plane along its normal until the rest strip
+            # measures that length; this absorbs small errors in card thickness and strip heights
+            # (8 Dec 2026: the breadboard holes could not serve: they are deep, and the dark blob
+            # seen is their interior, several mm below the surface).
+            n = np.asarray(table['normal']); hbar = .5 * sum(strip_heights_mm); shift = 0.
+            for _ in range(4):
+                step = (line['expected_line_mm'] / line['line_length_mm'] - 1) * (table['distance_mm'] - hbar)
+                shift += step; table['distance_mm'] += step; table['origin_mm'] = (table['distance_mm'] * n).tolist()
+                cam = CameraMap.from_dict(doc)
+                rest_px, line = rest_points_from_image(rest_image, cam, xml, line_hint)
+                if abs(step) < .01:
+                    break
+            table['strip_length_shift_mm'] = float(shift)
+            if abs(shift) > max_shift_mm:
+                raise ValueError(f'The rest strip needs the breadboard plane moved by {shift:+.1f} mm to measure its '
+                                 f'true length; more than {max_shift_mm:g} mm means a measured height, the card '
+                                 'thickness or the rest photo is wrong. Check them, or pass --no-strip-scale.')
     model = model_rest_landmarks(xml)
     names = [n for n in rest_px if n in model]
-    if len(names) < 3:
-        raise ValueError('Need at least three rest landmarks that the model also has (j_002 … tip).')
+    if len(names) < 4 or names[:4] != list(model)[:4]:
+        raise ValueError('Need the first four rest joints (j_002 … j_005) to set the robot frame.')
     pts = [rest_px[n] for n in names]
     board_mm = cam.to_plane_mm(pts, names=names)
-    model_mm = np.array([model[n] for n in names])
-    R, t = rigid_fit(board_mm, model_mm)
-    doc['to_model'] = np.c_[R, t].tolist()
+    doc['to_model'] = base_frame(cam, board_mm, names).tolist()
     cam = CameraMap.from_dict(doc)
-    resid = np.linalg.norm(cam.to_plane_mm(pts, names=names) - model_mm, axis=1)
+    measured = cam.to_plane_mm(pts, names=names)
+    model_mm = np.array([model[n] for n in names])
+    resid = np.linalg.norm(measured - model_mm, axis=1)
+    # A soft body need not rest perfectly straight: this is the rest pose's shape against the
+    # straight model, not a calibration error (the frame comes from the clamped base only).
     doc['rest_fit'] = dict(landmarks=names, residual_mm=resid.tolist(), rms_mm=float(np.sqrt(np.mean(resid ** 2))),
-                           reflection=bool(np.linalg.det(R) < 0))
+                           lateral_mm=(measured[:, 0] - model_mm[:, 0]).tolist(),
+                           along_mm=(measured[:, 1] - model_mm[:, 1]).tolist(), reflection=False,
+                           frame='origin j_002; backbone direction through j_002 … j_005; '
+                                 'lateral side as in the Lab overlay (model→image keeps its handedness)')
     if line:
         # The Lab's centreline.py reads start_px; the length is a check of the whole chain.
         doc['centreline'] = dict(line, rest_image=str(rest_image))
@@ -229,6 +273,9 @@ def summary(cal):
         lines.append(f"Lens: {d['lens']['views']} photos, reprojection RMS {d['lens']['rms_px']:.3f} px"
                      + (f", {len(d['lens']['rejected'])} rejected" if d['lens']['rejected'] else ''))
     check = d.get('camera_height_measured_mm')
+    if t.get('strip_length_shift_mm') is not None:
+        lines.append(f"Breadboard plane moved {t['strip_length_shift_mm']:+.2f} mm so the rest strip measures its "
+                     f"true length (absorbs card-thickness and strip-height errors)")
     lines.append(f"Camera {t['distance_mm']:.1f} mm above the breadboard along its normal"
                  + (f" (tape measure {check:g} mm; the lens's optical centre sits inside the housing)" if check else '')
                  + f", tilted {t['camera_tilt_deg']:.2f}° from vertical; {len(t['photos'])} breadboard photos agree "
@@ -237,8 +284,10 @@ def summary(cal):
     s = cal['strip']
     lines.append(f"Strip top {s['start_height_mm']:g} mm (base) -> {s['tip_height_mm']:g} mm (tip) over {s['length_mm']:.1f} mm")
     r = cal['rest_fit']
-    lines.append(f"Rest landmarks: {len(r['landmarks'])}, RMS {r['rms_mm']:.2f} mm, worst {max(r['residual_mm']):.2f} mm"
-                 + (' (mirror image)' if r['reflection'] else ''))
+    lat = np.asarray(r.get('lateral_mm', [0.]))
+    lines.append(f"Robot frame from the clamped base (j_002 … j_005). Rest pose vs the straight model: "
+                 f"{len(r['landmarks'])} joints, largest sideways bow {lat[np.argmax(np.abs(lat))]:+.2f} mm, "
+                 f"tip {r['residual_mm'][-1]:.2f} mm (the body's rest shape, not a calibration error)")
     if 'centreline' in cal:
         c = cal['centreline']
         lines.append(f"Centre strip at rest: {c['line_length_mm']:.1f} mm measured, {c['expected_line_mm']:.1f} mm expected "

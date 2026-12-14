@@ -119,6 +119,22 @@ class CameraMap:
         return (P - p['O']) @ p['E'].T
 
 
+def project_table(cam, xy, height_mm):
+    """Pixels of breadboard-frame points (x, y) at height(s) above the breadboard (forward model)."""
+    p = cam.params
+    xy = np.asarray(xy, float).reshape(-1, 2)
+    h = np.broadcast_to(np.asarray(height_mm, float), (len(xy),))
+    P = p['O'] + xy @ p['E'] - h[:, None] * p['n']            # n points from the camera down to the table
+    x, y = P[:, 0] / P[:, 2], P[:, 1] / P[:, 2]
+    k1, k2, p1, p2, k3 = (list(p['dist']) + [0.] * 5)[:5]
+    r2 = x * x + y * y
+    radial = 1 + k1 * r2 + k2 * r2 * r2 + k3 * r2 ** 3
+    xd = x * radial + 2 * p1 * x * y + p2 * (r2 + 2 * x * x)
+    yd = y * radial + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
+    K = p['K']
+    return np.c_[xd * K[0, 0] + K[0, 2], yd * K[1, 1] + K[1, 2]]
+
+
 def undistort(px, K, dist, iterations=200):
     """Inverse Brown–Conrady model (k1, k2, p1, p2, k3) by fixed-point iteration."""
     k1, k2, p1, p2, k3 = (list(dist) + [0.] * 5)[:5]

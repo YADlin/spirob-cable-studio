@@ -88,7 +88,8 @@ def rest_photo(model):
     pts = np.vstack([start, xy])
     arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
     length = arc[-1]
-    s = np.linspace(0, length, 600)
+    # The real strip has square ends; a drawn 3 px line has round caps 1.5 px (~0.9 mm) long: trim them.
+    s = np.linspace(.9, length - .9, 600)
     dense = np.c_[np.interp(s, arc, pts[:, 0]), np.interp(s, arc, pts[:, 1])]
     img = np.full((H, W, 3), 125, np.uint8)
     body = project_table(robot_table_xy(np.vstack([start - u * 15, dense])), 92.)
@@ -129,7 +130,8 @@ def test_lens_pose_strip_and_robot_frame(photos):
     assert cal['diagnostics']['lens']['rms_px'] < .3
     true_height = float(R_TABLE[:, 2] @ T_TABLE)                 # camera above the breadboard along its normal
     assert abs(cal['table']['distance_mm'] - true_height) < 3
-    assert cal['rest_fit']['rms_mm'] < .2 and len(cal['rest_fit']['landmarks']) >= 18
+    # Frame from the clamped base (j_002 … j_005) only: a straight robot comes back within ~0.5 mm.
+    assert cal['rest_fit']['rms_mm'] < .6 and len(cal['rest_fit']['landmarks']) >= 18
     c = cal['centreline']
     assert abs(c['line_length_mm'] / c['expected_line_mm'] - 1) < .005
     assert abs(cal['ruler_check']['error_percent']) < .2
@@ -137,9 +139,9 @@ def test_lens_pose_strip_and_robot_frame(photos):
 
 
 def test_bent_pose_needs_the_strip_heights(photos):
-    """Joints of a curled pose map back to the model within 0.5 mm with per-point heights (the rest
-    is the ~0.2 % strip-length error carried through the rest fit); one plane at the mean height is
-    several times worse."""
+    """Joints of a curled pose map back to the model within 0.8 mm with per-point heights (frame
+    direction from the base only, ~0.1°, plus ~0.2 % strip-length error); one plane at the mean
+    height is at least twice as bad."""
     d, *_ = photos
     cam = CameraMap.from_file(d / 'camera.json')
     strip = cam.params['strip']
@@ -151,7 +153,7 @@ def test_bent_pose_needs_the_strip_heights(photos):
     good = np.linalg.norm(cam.to_plane_mm(px, names=names) - truth, axis=1)
     flat = np.linalg.norm(cam.to_plane_mm(px, height_mm=90.) - truth, axis=1)
     print(f'per-point heights: max {good.max():.3f} mm; one plane at 90 mm: max {flat.max():.3f} mm')
-    assert good.max() < .5 and flat.max() > 3 * good.max()
+    assert good.max() < .8 and flat.max() > 2 * good.max()
 
 
 def test_wrong_image_size_is_refused(photos):

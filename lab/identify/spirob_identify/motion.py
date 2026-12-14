@@ -148,10 +148,26 @@ def to_lab_lengths(d_model, rest, mapping, signs):
     return L
 
 
+# Same rule as the motor owner (spirob_cable.model.move_speed): the RMCS-2303 overspeeds short fast
+# moves (8 Dec 2026: 12.5 mm at 20 mm/s ran at 40 mm/s), so above FREE_SPEED a move must last
+# MIN_FAST_MOVE_S. Planning with it keeps the planned speeds equal to what the motor will do.
+FREE_SPEED_MM_S = 5.
+MIN_FAST_MOVE_S = 1.
+
+
+def lead_speed(speed, distance):
+    if speed <= FREE_SPEED_MM_S:
+        return float(speed)
+    return float(min(speed, max(FREE_SPEED_MM_S, distance / MIN_FAST_MOVE_S)))
+
+
 def row(L, prev, speed, label):
     """A Lab 'Both cables' row; per-cable speeds scaled so both cables arrive together."""
     delta = np.abs(np.asarray(L) - np.asarray(prev))
-    v = speed * delta / max(delta.max(), 1e-9)
+    lead = lead_speed(speed, float(delta.max()))
+    if lead < speed:
+        label = label.replace(f'at {speed:g} mm/s', f'at {lead:.1f} mm/s')
+    v = lead * delta / max(delta.max(), 1e-9)
     s = [float(max(.05, round(x, 3))) for x in v]
     return dict(mode='Both cables', x=round(float(L[0]), 3), y=round(float(L[1]), 3), s1=s[0], s2=s[1], steps=1, label=label)
 

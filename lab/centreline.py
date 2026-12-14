@@ -48,7 +48,7 @@ def plane_mapper(config, setup):
         f'Lab scale {ppm:.1f} px/m (uncalibrated)'
 
 
-def find_line(rgb, start_hint, white_frac=.73, dark_frac=.35):
+def find_line(rgb, start_hint, white_frac=.73, dark_frac=.38):
     """Ordered centre line [px] of the black strip, from its top end (nearest start_hint) to the tip."""
     from skimage.morphology import skeletonize
     from scipy.sparse import coo_matrix
@@ -66,6 +66,9 @@ def find_line(rgb, start_hint, white_frac=.73, dark_frac=.35):
         raise ValueError('No white robot body near the base; check the camera view and lighting.')
     region = cv2.morphologyEx(np.isin(lab, ids).astype(np.uint8), cv2.MORPH_CLOSE,
                               cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    # dark_frac 0.38: near the tip the strip is ~1 px wide and where it straddles two pixel columns
+    # both read ~97 (8 Dec 2026 rest photo); 0.35 broke the line there, 0.42 or bridging the mask
+    # made the tightest curls of 1 Dec detour (3.6 px instead of 1.2 px).
     dark = (g < dark_frac * level) & (region > 0)
     ys, xs = np.nonzero(skeletonize(dark))
     if len(xs) < 20:
@@ -91,11 +94,39 @@ def find_line(rgb, start_hint, white_frac=.73, dark_frac=.35):
     while order[-1] != far:
         order.append(pred[order[-1]])
     line = pts[order]
+    # Thinning eats 1–3 px off each end, differently in each photo (the top end read 162–167 px
+    # for the same fixed point). Walk each end outwards along the strip while it stays dark.
+    thr = dark_frac * level
+    line = np.vstack([_extend(g, line[::-1], thr)[::-1], line[1:-1], _extend(g, line, thr)]) if len(line) > 12 else line
     k = 7
     if len(line) > 2 * k:
         sm = np.c_[np.convolve(line[:, 0], np.ones(k) / k, 'valid'), np.convolve(line[:, 1], np.ones(k) / k, 'valid')]
         line = np.vstack([line[:1], sm, line[-1:]])
     return line
+
+
+def _extend(g, line, thr, back=6, max_px=8., step=.25):
+    """The end of `line` (its last point), pushed outwards along the strip while the image stays
+    darker than thr; returns the new end point(s) (1 x 2)."""
+    end = line[-1]
+    d = end - line[-1 - min(back, len(line) - 1)]
+    nrm = np.linalg.norm(d)
+    if nrm == 0:
+        return end[None]
+    d /= nrm
+    h, w = g.shape
+    t = 0.
+    while t < max_px:
+        x, y = end + (t + step) * d
+        if not (0 <= x < w - 1 and 0 <= y < h - 1):
+            break
+        x0, y0 = int(x), int(y); fx, fy = x - x0, y - y0
+        v = (g[y0, x0] * (1 - fx) * (1 - fy) + g[y0, x0 + 1] * fx * (1 - fy) +
+             g[y0 + 1, x0] * (1 - fx) * fy + g[y0 + 1, x0 + 1] * fx * fy)
+        if v >= thr:
+            break
+        t += step
+    return (end + t * d)[None]
 
 
 def measure_centreline(rgb, start_hint, arcs_mm, ids, to_mm, start_to_j002_mm=START_TO_J002_MM, min_joints=10,

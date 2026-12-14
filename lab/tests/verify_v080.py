@@ -48,7 +48,9 @@ r.tick(remote,0,item(9,(225,215)));r.event(dict(type='accepted',id=r.command_id)
 r.tick(remote,0,item(12));assert len(captures)==3;r.captured(2);assert r.state=='complete'
 for reason in ('stale','rejected','ack','write','stop','closing'):
  now[0]=0;commands.clear();captures.clear();runner=CampaignRunner(plan,sender,lambda *v:captures.append(v),clock=lambda:now[0]);runner.start();runner.tick(remote,0,item(0))
- if reason=='stale':runner.tick(remote,2,item(0))
+ if reason=='stale':
+  runner.tick(remote,2,item(0));assert runner.state=='ack'          # brief stale data pauses
+  now[0]=3.5;runner.tick(remote,2,item(3.5))                         # stale for 3.5 s: abort
  elif reason=='rejected':runner.event(dict(type='rejected',id=runner.command_id,message='injected'))
  elif reason=='ack':now[0]=4;runner.tick(remote,0,item(4))
  elif reason=='write':

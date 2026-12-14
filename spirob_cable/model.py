@@ -12,6 +12,22 @@ from pathlib import Path
 COUNTS_PER_REV = 133600
 GEAR_RATIO = 100
 MAX_SPEED_MM_S = 20.0  # Application limit, not a motor/mechanism rating.
+# The RMCS-2303 overspeeds short fast moves. 8 Dec 2026, 110 recorded campaign moves: every move
+# commanded at 15–20 mm/s and planned to last under 0.75 s ran 1.1–2.0x too fast (12.5 mm at
+# 20 mm/s ran at 40 mm/s and tripped the encoder-jump fault); every move planned to last 0.8 s or
+# more kept its speed (<= 1.01x). So a move runs faster than FREE_SPEED_MM_S only if it lasts at
+# least MIN_FAST_MOVE_S; shorter moves are slowed, never sped up.
+FREE_SPEED_MM_S = 5.0
+MIN_FAST_MOVE_S = 1.0
+
+
+def move_speed(requested_mm_s, distance_mm):
+    """Cable speed actually used for a move of distance_mm: never above the request, and
+    above FREE_SPEED_MM_S only when the move then lasts at least MIN_FAST_MOVE_S."""
+    v = float(requested_mm_s)
+    if v <= FREE_SPEED_MM_S:
+        return v
+    return min(v, max(FREE_SPEED_MM_S, abs(float(distance_mm)) / MIN_FAST_MOVE_S))
 MAX_MOTOR_RPM = 2000  # Also bound commands for unusually small calibrations.
 TRAVEL_MM = 70.0
 I32_MIN, I32_MAX = -(1 << 31), (1 << 31) - 1

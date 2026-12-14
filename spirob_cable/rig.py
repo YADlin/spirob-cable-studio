@@ -8,7 +8,7 @@ from collections import deque
 from dataclasses import dataclass
 import math
 import time
-from .model import Rejected, finite, signed_count, TRAVEL_MM, COUNTS_PER_REV
+from .model import Rejected, finite, signed_count, TRAVEL_MM, COUNTS_PER_REV, move_speed
 from .config import lengths_from_modes, modes_from_lengths
 from .drive import DriveFault
 
@@ -227,12 +227,30 @@ class Rig:
         a.message = 'Rest recorded. ±70 mm window is now centred here.'
         self.recorder.event('rest_set', axis=index, count=a.rest, length_mm=length, epoch=a.epoch)
 
+    def await_stationary(self, indices, polls=8):
+        """Wait briefly for three stable samples instead of refusing a move at once.
+
+        A held cable can twitch by a few counts just after settling. 8 Dec 2026, 1307 windows of
+        three held samples: median spread 0 counts, 0.3-1.4 % above the 15-count limit, none above
+        46. A campaign checks ~180 times, so an instant refusal (which ends the session) became
+        likely. The limit is unchanged; at most `polls` feedback reads (~1.5 s) are waited for."""
+        for attempt in range(polls + 1):
+            try:
+                for i in indices:
+                    self.axis(i).stationary()
+                return
+            except Rejected:
+                if attempt == polls:
+                    raise
+                self.checkpoint(); self.poll_all()
+
     def validate_moves(self, moves):
         self.checkpoint()
         if not moves or len({m.axis for m in moves}) != len(moves):
             raise Rejected('Expected one target per selected cable')
         if self.pending_reference:
             raise Rejected('Finishing the requested rest capture; wait or Stop')
+        self.await_stationary([m.axis for m in moves if 0 <= m.axis < len(self.axes)])
         for move in moves:
             a = self.axis(move.axis); a.idle()
             a.validate_count(move.count); a.cfg.rpm_for_speed(move.speed)
@@ -240,7 +258,13 @@ class Rig:
     def dispatch(self, moves):
         self.validate_moves(moves)  # Every endpoint validated before any write.
         for move in moves:  # Prepare and verify every speed before committing targets.
-            a = self.axis(move.axis); rpm = a.cfg.rpm_for_speed(move.speed)
+            a = self.axis(move.axis)
+            distance = abs(move.count-a.count)*a.cfg.mm_per_count
+            speed = move_speed(move.speed, distance)       # short fast moves overspeed on this drive
+            if speed < move.speed:
+                self.recorder.event('speed_limited', axis=a.index, requested_mm_s=move.speed, applied_mm_s=speed,
+                                    distance_mm=distance, reason='short fast move (drive overspeeds them)')
+            rpm = a.cfg.rpm_for_speed(speed)
             self.checkpoint()
             if not a.speed_verified or a.rpm != rpm:
                 a.speed_verified = False
@@ -248,7 +272,7 @@ class Rig:
                     raise Cancelled()
                 a.rpm, a.speed_verified = rpm, True
                 self.recorder.event('speed_applied', axis=a.index, motor_rpm=rpm,
-                                    requested_mm_s=move.speed, nominal_mm_s=a.cfg.speed_for_rpm(rpm))
+                                    requested_mm_s=move.speed, applied_mm_s=speed, nominal_mm_s=a.cfg.speed_for_rpm(rpm))
                 self.poll_all()  # Refresh feedback after serial preparation.
             if not a.position_mode:
                 # STOP uses torque hold mode. Re-enter position mode with the
@@ -291,7 +315,7 @@ class Rig:
                  note='Both low words staged, then high words committed back-to-back; host timing, not measured motor start skew')
 
     def jog(self, index, delta, speed):
-        a = self.axis(index); a.idle()
+        a = self.axis(index); self.await_stationary([index]); a.idle()
         delta = finite(delta,'Jog step')
         if delta == 0:
             raise Rejected('Jog step must be nonzero')

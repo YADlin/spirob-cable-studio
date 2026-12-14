@@ -1,0 +1,51 @@
+{
+  "rows": [
+    {
+      "mode": "Both cables",
+      "x": 250.0,
+      "y": 250.0,
+      "s1": 0.05,
+      "s2": 0.05,
+      "steps": 1,
+      "label": "Initial rest reference"
+    },
+    {
+      "mode": "Difference",
+      "x": 130.0,
+      "y": 250.0,
+      "s1": 5.0,
+      "s2": 5.0,
+      "steps": 13,
+      "label": "Difference ladder up to +130 mm (cable 1 longer), 10 mm steps"
+    },
+    {
+      "mode": "Difference",
+      "x": 0.0,
+      "y": 250.0,
+      "s1": 5.0,
+      "s2": 5.0,
+      "steps": 13,
+      "label": "Back down to 0 mm, 10 mm steps"
+    },
+    {
+      "mode": "Difference",
+      "x": -130.0,
+      "y": 250.0,
+      "s1": 5.0,
+      "s2": 5.0,
+      "steps": 13,
+      "label": "Difference ladder down to -130 mm (cable 2 longer), 10 mm steps"
+    },
+    {
+      "mode": "Difference",
+      "x": 0.0,
+      "y": 250.0,
+      "s1": 5.0,
+      "s2": 5.0,
+      "steps": 13,
+      "label": "Back up to 0 mm, 10 mm steps"
+    }
+  ],
+  "dwell_s": 2.0,
+  "return_speed_mm_s": 2.0
+}

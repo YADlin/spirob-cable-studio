@@ -44,6 +44,8 @@ def _common(p):
     p.add_argument('--seed', type=int, default=0)
     p.add_argument('--settle', type=float, default=2.0, help='seconds to reach and settle each held pose (0.8 s ramp + hold)')
     p.add_argument('--antagonist', default='slack', choices=['slack', 'taut'])
+    p.add_argument('--engine', default='auto', choices=['auto', 'gpu', 'cpu'],
+                   help='auto: GPU (MuJoCo-Warp) when CUDA is visible, else CPU worker processes')
 
 
 def main(argv=None):
@@ -75,6 +77,8 @@ def main(argv=None):
     k.add_argument('--strip-height-mm', default='94,86',
                    help='top of the black strip above the breadboard at base,tip (measured 8 Dec 2026: 94,86)')
     k.add_argument('--camera-height-mm', type=float, help='your tape-measure height of the lens, for comparison')
+    k.add_argument('--no-strip-scale', action='store_true',
+                   help='do not adjust the breadboard plane so the rest strip measures its known length')
     k.add_argument('--rest-campaign', help='campaign folder with a manually pointed pose at rest')
     k.add_argument('--rest-pose', type=int, help='pose number in --rest-campaign (default: first pose at rest)')
     k.add_argument('--rest-points', help='JSON {"j_002": [x, y], ..., "tip": [x, y]} of the robot at rest')
@@ -148,16 +152,19 @@ def main(argv=None):
         heights = tuple(float(v) for v in a.strip_height_mm.split(','))
         cal = calibrate(sorted(a.board_images), pattern, a.square_mm, sorted(a.table_images), rest, a.xml,
                         strip_heights_mm=heights, board_thickness_mm=a.board_thickness_mm, ruler=ruler,
-                        image_size=size, camera_height_mm=a.camera_height_mm,
+                        image_size=size, camera_height_mm=a.camera_height_mm, strip_scale=not a.no_strip_scale,
                         provenance=dict(command=command, xml=str(a.xml), pattern=list(pattern),
                                         square_mm=a.square_mm, **source),
                         rest_image=a.rest_image, line_hint=hint)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(cal, indent=2) + '\n')
         print(summary(cal)); print(f'Wrote {out}')
+        from .lab import LAB
+        full = out.resolve()
+        rel = str(full.relative_to(LAB)) if full.is_relative_to(LAB) else str(full)   # the Lab reads it from lab/
         print('\nTo use it in the Lab, add to lab/config.json:')
-        cl = {'start_px': cal['centreline']['start_px']} if 'centreline' in cal else None
-        print(json.dumps(dict(camera_calibration=str(out), **({'centreline': cl} if cl else {})), indent=2))
+        cl = {'start_px': [round(v, 1) for v in cal['centreline']['start_px']]} if 'centreline' in cal else None
+        print(json.dumps(dict(camera_calibration=rel, **({'centreline': cl} if cl else {})), indent=2))
         return 0
 
     if a.cmd == 'motion-plan':
@@ -220,7 +227,7 @@ def main(argv=None):
         run_fit(fits, vals, a.xml, a.out, stages=a.stage, version=a.version, popsize=a.popsize,
                 max_evaluations=a.evaluations, seed=a.seed, sigma0=a.sigma0, settle_s=a.settle,
                 antagonist=a.antagonist, sigma_mm=a.sigma_mm, allow_uncalibrated=a.allow_uncalibrated_camera,
-                command=command, fixed=fixed_from(a.fixed_from))
+                command=command, fixed=fixed_from(a.fixed_from), engine=a.engine)
         return 0
 
     from .synth import design_c1, design_c2, make_truth, segments_from_design, synthesize, synthetic_campaign
@@ -229,10 +236,16 @@ def main(argv=None):
     tr = not a.no_transients and 'B' in a.stage
     c1 = segments_from_design('synthetic_C1', design_c1(tr), mjm.njnt)
     c2 = segments_from_design('synthetic_C2', design_c2(transients=tr), mjm.njnt)
-    synthesize(mjm, params, truth, c1, a.noise_mm, seed=11, settle_s=a.settle, antagonist=a.antagonist)
-    synthesize(mjm, params, truth, c2, a.noise_mm, seed=12, settle_s=a.settle, antagonist=a.antagonist)
+    from .fit import cuda_available
+    engine = a.engine if a.engine != 'auto' else ('gpu' if cuda_available() else 'cpu')
+    a.engine = engine
+    synthesize(mjm, params, truth, c1, a.noise_mm, seed=11, settle_s=a.settle, antagonist=a.antagonist, engine=engine,
+               xml=a.xml)
+    synthesize(mjm, params, truth, c2, a.noise_mm, seed=12, settle_s=a.settle, antagonist=a.antagonist, engine=engine,
+               xml=a.xml)
     kw = dict(version=a.version, popsize=a.popsize, max_evaluations=a.evaluations, seed=a.seed, sigma0=a.sigma0,
-              settle_s=a.settle, antagonist=a.antagonist, sigma_mm=a.noise_mm, command=command, truth=truth)
+              settle_s=a.settle, antagonist=a.antagonist, sigma_mm=a.noise_mm, command=command, truth=truth,
+              engine=a.engine, per_campaign_offsets=False)   # synthetic design: one truth, no rest poses
     fit_c, val_c = [synthetic_campaign('synthetic_C1', c1)], [synthetic_campaign('synthetic_C2', c2)]
     if a.sequential and 'A' in a.stage and a.stage != 'A':
         first = run_fit(fit_c, val_c, a.xml, Path(a.out) / 'stage_A', stages='A', **kw)

@@ -65,9 +65,10 @@ def test_guided_capture_then_calibrate(tmp_path):
                     rest_image=out / 'rest.jpg', line_hint=guide.line_hint)
     assert cal['diagnostics']['lens']['views'] == 23 and cal['diagnostics']['lens']['rms_px'] < .4
     assert abs(cal['K'][0][0] / K[0, 0] - 1) < .01
-    assert cal['rest_fit']['rms_mm'] < .5
+    assert cal['rest_fit']['rms_mm'] < .8
     cmd = guide.command()
     assert '--table-images' in cmd and 'table_3.jpg' in cmd and '--rest-image' in cmd and 'board_20.jpg' in cmd
+    assert f' {(tmp_path / "photos").resolve()}/board_01.jpg' in cmd and cmd.startswith('cd /')   # full paths
 
 
 def test_next_moves_on_after_one_breadboard_photo(tmp_path):

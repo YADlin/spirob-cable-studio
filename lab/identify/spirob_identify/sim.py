@@ -17,7 +17,8 @@ import mujoco_warp as mjw
 import warp as wp
 
 SLACK_MM = 50.          # pay-out that keeps the lengthened cable slack (same as the Lab)
-FIELDS = ('jnt_stiffness', 'dof_damping', 'dof_frictionloss', 'site_pos', 'actuator_gainprm', 'actuator_biasprm')
+FIELDS = ('jnt_stiffness', 'dof_damping', 'dof_frictionloss', 'site_pos', 'actuator_gainprm', 'actuator_biasprm',
+          'qpos_spring')
 
 
 @wp.kernel

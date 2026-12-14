@@ -61,7 +61,7 @@ class Evaluator:
         out = np.empty((sim.nsteps, self.C * self.S, sim.mjm.nu), np.float32)
         t_replay = (np.arange(sim.nsteps) - sim.settle_steps + 1) * sim.dt
         for c in range(self.C):
-            g, o = transmission['gain'][c], transmission['offset_mm'][c]
+            g = transmission['gain'][c]
             key = site_pos[c].tobytes()
             if key not in self._neutral:
                 if len(self._neutral) > 4096:
@@ -70,6 +70,7 @@ class Evaluator:
             L0 = self._neutral[key]
             for s, seg in enumerate(self.segments):
                 w = c * self.S + s
+                o = self.params.offset_for(transmission, seg.campaign, c)
                 if seg.kind == 'static':
                     ctrl = control(L0, seg.disp_mm[0], g, o, self.antagonist)
                     out[:, w] = ctrl
@@ -90,6 +91,8 @@ class Evaluator:
         Xp = np.vstack([X, np.repeat(X[-1:], self.C - n, 0)])          # pad the batch
         fields, transmission = self.params.fields(Xp)
         world = {k: np.repeat(v, self.S, axis=0) for k, v in fields.items()}
+        world['qpos_spring'] = np.stack([self.params.spring_ref(transmission, seg.campaign, c)
+                                         for c in range(self.C) for seg in self.segments])
         out = self.sim.run(world, self.schedule(transmission, fields['site_pos']))
         self.evaluations += n
         return out, n
