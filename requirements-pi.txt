@@ -1,0 +1,11 @@
+# What the Raspberry Pi installs (spirob-pi deploy). Generated: uv export --extra pi --no-dev --no-hashes --no-emit-project -o requirements-pi.txt
+numpy==2.5.3
+    # via
+    #   opencv-python-headless
+    #   spirob
+opencv-python-headless==5.0.0.93
+    # via spirob
+pymodbus==3.11.3
+    # via spirob
+pyserial==3.5
+    # via spirob

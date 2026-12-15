@@ -1,0 +1,21 @@
+{
+  "kind": "spirob_spool",
+  "version": 1,
+  "about": "Spool geometry that turns motor revolutions into cable length. A measured calibrated_mm_per_rev overrides the diameters.",
+  "axes": [
+    {
+      "cable": 1,
+      "spool_diameter_mm": 27.0,
+      "cable_diameter_mm": 0.44,
+      "diameter_basis": "core",
+      "calibrated_mm_per_rev": null
+    },
+    {
+      "cable": 2,
+      "spool_diameter_mm": 27.0,
+      "cable_diameter_mm": 0.44,
+      "diameter_basis": "core",
+      "calibrated_mm_per_rev": null
+    }
+  ]
+}

@@ -28,13 +28,13 @@ The separate 0.650 s encoder-read limit and 2 s freshness check are unchanged.
 Close Studio and other programs using the adapter. From the repository root:
 
 ```bash
-timeout --signal=TERM --kill-after=2s 15s uv run python -m spirob_cable.diagnose
+timeout --signal=TERM --kill-after=2s 15s uv run python -m spirob.drive.diagnose
 ```
 
 The outer Linux timeout covers the whole diagnostic process, including an OS
 open failure or stall. If it terminates the command, report that too.
 
-The diagnostic reads `config.json` without modifying it, opens each distinct
+The diagnostic reads `rig/actuation.json` and `rig/spool.json` without modifying them, opens each distinct
 port once, and tests the configured active IDs sequentially. It reads holding
 register 10 (LPR) and 22/20/22 (encoder). It NEVER calls disable, enable, target,
 speed, or configuration writes. If one ID fails, it still checks the next ID.
@@ -67,15 +67,3 @@ A second pseudo-terminal test verified that a noisy ID 5 does not prevent the
 diagnostic from checking a valid ID 7, and that every transmitted request was a
 holding-register read. No physical motor hardware was connected during these
 checks. The user's actual received bytes still need to be examined.
-
-## Commit after applying the patch
-
-```bash
-git add spirob_cable/transport.py spirob_cable/diagnose.py spirob_cable/drive.py spirob_cable/ui.py tests/test_transport.py tests/test_rig.py tests/test_ui.py docs/SERIAL_DIAGNOSTICS.md
-git diff --cached --stat
-git commit -m "Bound serial transactions and retain connection fault diagnostics"
-git push
-```
-
-Review the staged file list before committing. Use the existing SSH remote and
-branch; do not reinitialize the repository.

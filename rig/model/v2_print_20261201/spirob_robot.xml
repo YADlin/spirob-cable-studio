@@ -1,0 +1,383 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="SpiRob">
+  <!-- Composite 2-cable SpiRob print (PLA 30 % infill + solid TPU 95A layer), built 2026-12-01 from the print STLs.
+       Kinematic skeleton = spirob-physics-model-development-pipeline params (L=0.252487, d_tip=0.009704, phi=9.8886 deg, dtheta=30.0816 deg; joints within 0.21 mm of the print).
+       Inertials: slicer model (4 walls x 0.4 mm, 3 top/bottom x 0.2 mm, 30 % infill, PLA 1240, TPU 1150 kg/m3; halves assumed printed bonding-face down).
+       Joint stiffness: TPU hinge prior k = E w t^3 / (12 (l_free + t)), E = 48.4 MPa. Damping = 0.05 s x k (placeholder). Both to be identified on the rig. -->
+  <compiler angle="radian" inertiafromgeom="auto" autolimits="true" />
+  <option timestep="0.0001" gravity="0.0 0.0 -9.81" integrator="implicit">
+    <flag nativeccd="enable" multiccd="enable" />
+  </option>
+  <visual>
+    <quality shadowsize="4096" />
+    <map znear="0.01" zfar="20" />
+    <scale connect="0" />
+  </visual>
+  <default>
+    <geom density="1200.0" margin="0.0" rgba="0.2 0.35 0.65 1.0" friction="0.6 0.01 0.001" />
+    <site size="0.001" />
+    <joint damping="0.01" stiffness="0.2" limited="true" solreflimit="0.002 1" solimplimit="0.99 0.9999 0.001 0.5 2" />
+    <default class="cable_pos"><position ctrllimited="true" ctrlrange="0.1701 0.3201" kp="2500" kv="2" forcelimited="true" forcerange="-1000 0" /></default>
+  </default>
+  <asset>
+    <mesh name="link_001_pla" file="meshes/link_001_pla.stl" />
+    <mesh name="link_001_tpu" file="meshes/link_001_tpu.stl" />
+    <mesh name="link_001_hull" file="meshes/link_001_hull.stl" />
+    <mesh name="link_002_pla" file="meshes/link_002_pla.stl" />
+    <mesh name="link_002_tpu" file="meshes/link_002_tpu.stl" />
+    <mesh name="link_002_hull" file="meshes/link_002_hull.stl" />
+    <mesh name="link_003_pla" file="meshes/link_003_pla.stl" />
+    <mesh name="link_003_tpu" file="meshes/link_003_tpu.stl" />
+    <mesh name="link_003_hull" file="meshes/link_003_hull.stl" />
+    <mesh name="link_004_pla" file="meshes/link_004_pla.stl" />
+    <mesh name="link_004_tpu" file="meshes/link_004_tpu.stl" />
+    <mesh name="link_004_hull" file="meshes/link_004_hull.stl" />
+    <mesh name="link_005_pla" file="meshes/link_005_pla.stl" />
+    <mesh name="link_005_tpu" file="meshes/link_005_tpu.stl" />
+    <mesh name="link_005_hull" file="meshes/link_005_hull.stl" />
+    <mesh name="link_006_pla" file="meshes/link_006_pla.stl" />
+    <mesh name="link_006_tpu" file="meshes/link_006_tpu.stl" />
+    <mesh name="link_006_hull" file="meshes/link_006_hull.stl" />
+    <mesh name="link_007_pla" file="meshes/link_007_pla.stl" />
+    <mesh name="link_007_tpu" file="meshes/link_007_tpu.stl" />
+    <mesh name="link_007_hull" file="meshes/link_007_hull.stl" />
+    <mesh name="link_008_pla" file="meshes/link_008_pla.stl" />
+    <mesh name="link_008_tpu" file="meshes/link_008_tpu.stl" />
+    <mesh name="link_008_hull" file="meshes/link_008_hull.stl" />
+    <mesh name="link_009_pla" file="meshes/link_009_pla.stl" />
+    <mesh name="link_009_tpu" file="meshes/link_009_tpu.stl" />
+    <mesh name="link_009_hull" file="meshes/link_009_hull.stl" />
+    <mesh name="link_010_pla" file="meshes/link_010_pla.stl" />
+    <mesh name="link_010_tpu" file="meshes/link_010_tpu.stl" />
+    <mesh name="link_010_hull" file="meshes/link_010_hull.stl" />
+    <mesh name="link_011_pla" file="meshes/link_011_pla.stl" />
+    <mesh name="link_011_tpu" file="meshes/link_011_tpu.stl" />
+    <mesh name="link_011_hull" file="meshes/link_011_hull.stl" />
+    <mesh name="link_012_pla" file="meshes/link_012_pla.stl" />
+    <mesh name="link_012_tpu" file="meshes/link_012_tpu.stl" />
+    <mesh name="link_012_hull" file="meshes/link_012_hull.stl" />
+    <mesh name="link_013_pla" file="meshes/link_013_pla.stl" />
+    <mesh name="link_013_tpu" file="meshes/link_013_tpu.stl" />
+    <mesh name="link_013_hull" file="meshes/link_013_hull.stl" />
+    <mesh name="link_014_pla" file="meshes/link_014_pla.stl" />
+    <mesh name="link_014_tpu" file="meshes/link_014_tpu.stl" />
+    <mesh name="link_014_hull" file="meshes/link_014_hull.stl" />
+    <mesh name="link_015_pla" file="meshes/link_015_pla.stl" />
+    <mesh name="link_015_tpu" file="meshes/link_015_tpu.stl" />
+    <mesh name="link_015_hull" file="meshes/link_015_hull.stl" />
+    <mesh name="link_016_pla" file="meshes/link_016_pla.stl" />
+    <mesh name="link_016_tpu" file="meshes/link_016_tpu.stl" />
+    <mesh name="link_016_hull" file="meshes/link_016_hull.stl" />
+    <mesh name="link_017_pla" file="meshes/link_017_pla.stl" />
+    <mesh name="link_017_tpu" file="meshes/link_017_tpu.stl" />
+    <mesh name="link_017_hull" file="meshes/link_017_hull.stl" />
+    <mesh name="link_018_pla" file="meshes/link_018_pla.stl" />
+    <mesh name="link_018_tpu" file="meshes/link_018_tpu.stl" />
+    <mesh name="link_018_hull" file="meshes/link_018_hull.stl" />
+    <mesh name="link_019_pla" file="meshes/link_019_pla.stl" />
+    <mesh name="link_019_tpu" file="meshes/link_019_tpu.stl" />
+    <mesh name="link_019_hull" file="meshes/link_019_hull.stl" />
+  </asset>
+  <worldbody>
+    <light name="light1" diffuse="1 1 1" active="true" pos="0 -0.5 0.01" dir="0 1 0" />
+    <light name="light2" diffuse="1 1 1" active="true" pos="-0.01 -0.5 0.5" dir="0 0 -1" />
+    <light name="light3" diffuse="1 1 1" active="true" pos="0 -0.1 1.5" dir="0 0 -1" />
+    <geom type="plane" size="2 2 0.05" rgba="0.9 0.9 0.9 1" />
+    <body name="robot_base" pos="0.0 0.0 0.09" euler="-1.5708 0 0">
+    <body name="link_001" pos="0 0 0.25" quat="0 0 -1 0">
+      <inertial mass="0.00948376" pos="2.43125086e-06 2.68904274e-07 0.00769501014" fullinertia="5.35951e-07 1.83472e-06 2.08363e-06 1.29568e-10 -1.30859e-10 -3.08241e-11" />
+      <joint name="j_001" type="hinge" axis="0 1 0" range="-3.141592653589793 3.141592653589793" stiffness="100" damping="50" />
+      <geom name="collision_001_hull" type="mesh" mesh="link_001_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+      <geom name="gmesh_001" type="mesh" mesh="link_001_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+      <geom name="tpu_001" type="mesh" mesh="link_001_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+      <site name="c0_001_s1" pos="-0.0211647741 0 3e-05" />
+      <site name="c0_001_s2" pos="-0.020225707 0 0.01223" />
+      <site name="c1_001_s1" pos="0.0211914529 0 3e-05" />
+      <site name="c1_001_s2" pos="0.0202508389 0 0.01223" />
+      <body name="link_002" pos="0 0 0.01463">
+        <inertial mass="0.0131353" pos="3.03474987e-07 2.82015993e-06 0.013948678" fullinertia="1.24988e-06 2.25602e-06 2.3075e-06 1.06963e-10 -1.25313e-10 -3.73307e-11" />
+        <joint name="j_002" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.323463" damping="0.0161732" />
+        <geom name="collision_002_hull" type="mesh" mesh="link_002_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+        <geom name="gmesh_002" type="mesh" mesh="link_002_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+        <geom name="tpu_002" type="mesh" mesh="link_002_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+        <site name="c0_002_s1" pos="-0.0192943615 0 0.0095" />
+        <site name="c0_002_s2" pos="-0.0182344409 0 0.0233" />
+        <site name="c1_002_s1" pos="0.019317684 0 0.0095" />
+        <site name="c1_002_s2" pos="0.0182519136 0 0.0233" />
+        <body name="link_003" pos="0 0 0.0255">
+          <inertial mass="0.0104419" pos="7.74385367e-06 -9.6786507e-06 0.0127181113" fullinertia="8.35281e-07 1.49945e-06 1.54315e-06 -2.35129e-09 -3.39451e-11 3.14676e-10" />
+          <joint name="j_003" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.249091" damping="0.0124546" />
+          <geom name="collision_003_hull" type="mesh" mesh="link_003_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+          <geom name="gmesh_003" type="mesh" mesh="link_003_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+          <geom name="tpu_003" type="mesh" mesh="link_003_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+          <site name="c0_003_s1" pos="-0.0173897496 0 0.008575" />
+          <site name="c0_003_s2" pos="-0.0164147592 0 0.021275" />
+          <site name="c1_003_s1" pos="0.017407618 0 0.008575" />
+          <site name="c1_003_s2" pos="0.0164292935 0 0.021275" />
+          <body name="link_004" pos="0 0 0.023275">
+            <inertial mass="0.00831886" pos="4.12181281e-06 8.11842012e-06 0.0115995777" fullinertia="5.59761e-07 1.00061e-06 1.03748e-06 1.01187e-09 2.43947e-10 -2.15883e-10" />
+            <joint name="j_004" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.188357" damping="0.00941785" />
+            <geom name="collision_004_hull" type="mesh" mesh="link_004_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+            <geom name="gmesh_004" type="mesh" mesh="link_004_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+            <geom name="tpu_004" type="mesh" mesh="link_004_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+            <site name="c0_004_s1" pos="-0.0156442949 0 0.007825" />
+            <site name="c0_004_s2" pos="-0.0147513079 0 0.019425" />
+            <site name="c1_004_s1" pos="0.0156571681 0 0.007825" />
+            <site name="c1_004_s2" pos="0.0147625663 0 0.019425" />
+            <body name="link_005" pos="0 0 0.021225">
+              <inertial mass="0.00659625" pos="1.13918565e-05 6.10693783e-08 0.0105748968" fullinertia="3.74409e-07 6.60131e-07 6.88949e-07 -3.40439e-10 -1.05674e-10 4.40655e-11" />
+              <joint name="j_005" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.148097" damping="0.00740486" />
+              <geom name="collision_005_hull" type="mesh" mesh="link_005_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+              <geom name="gmesh_005" type="mesh" mesh="link_005_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+              <geom name="tpu_005" type="mesh" mesh="link_005_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+              <site name="c0_005_s1" pos="-0.0140673345 0 0.007075" />
+              <site name="c0_005_s2" pos="-0.0132518086 0 0.017675" />
+              <site name="c1_005_s1" pos="0.0140673345 0 0.007075" />
+              <site name="c1_005_s2" pos="0.0132518086 0 0.017675" />
+              <body name="link_006" pos="0 0 0.019375">
+                <inertial mass="0.00529065" pos="4.66368054e-08 4.92987186e-06 0.009619747" fullinertia="2.5253e-07 4.46635e-07 4.69724e-07 1.35471e-11 -2.95002e-11 1.41459e-11" />
+                <joint name="j_006" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.111743" damping="0.00558717" />
+                <geom name="collision_006_hull" type="mesh" mesh="link_006_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                <geom name="gmesh_006" type="mesh" mesh="link_006_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                <geom name="tpu_006" type="mesh" mesh="link_006_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                <site name="c0_006_s1" pos="-0.0126046178 0 0.006375" />
+                <site name="c0_006_s2" pos="-0.0118605565 0 0.016075" />
+                <site name="c1_006_s1" pos="0.0126159999 0 0.006375" />
+                <site name="c1_006_s2" pos="0.0118705898 0 0.016075" />
+                <body name="link_007" pos="0 0 0.017675">
+                  <inertial mass="0.00420755" pos="1.20376335e-07 7.02227346e-06 0.00877190284" fullinertia="1.68585e-07 2.97714e-07 3.15768e-07 3.16095e-11 -3.16751e-11 1.10216e-11" />
+                  <joint name="j_007" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0885067" damping="0.00442534" />
+                  <geom name="collision_007_hull" type="mesh" mesh="link_007_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                  <geom name="gmesh_007" type="mesh" mesh="link_007_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                  <geom name="tpu_007" type="mesh" mesh="link_007_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                  <site name="c0_007_s1" pos="-0.0112845571 0 0.005725" />
+                  <site name="c0_007_s2" pos="-0.0105932609 0 0.014725" />
+                  <site name="c1_007_s1" pos="0.0112934147 0 0.005725" />
+                  <site name="c1_007_s2" pos="0.0106010076 0 0.014725" />
+                  <body name="link_008" pos="0 0 0.016125">
+                    <inertial mass="0.00334663" pos="2.27788023e-06 7.12511877e-06 0.00800993679" fullinertia="1.13032e-07 1.96112e-07 2.1e-07 3.22249e-11 -3.6085e-11 2.31431e-11" />
+                    <joint name="j_008" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0673168" damping="0.00336584" />
+                    <geom name="collision_008_hull" type="mesh" mesh="link_008_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                    <geom name="gmesh_008" type="mesh" mesh="link_008_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                    <geom name="tpu_008" type="mesh" mesh="link_008_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                    <site name="c0_008_s1" pos="-0.0100787839 0 0.005125" />
+                    <site name="c0_008_s2" pos="-0.00944370913 0 0.013425" />
+                    <site name="c1_008_s1" pos="0.0100857334 0 0.005125" />
+                    <site name="c1_008_s2" pos="0.00944923392 0 0.013425" />
+                    <body name="link_009" pos="0 0 0.014725">
+                      <inertial mass="0.00269901" pos="2.77594342e-06 1.16518054e-05 0.00728826772" fullinertia="7.71149e-08 1.30765e-07 1.41657e-07 1.62182e-11 1.4143e-11 1.25154e-11" />
+                      <joint name="j_009" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.053544" damping="0.0026772" />
+                      <geom name="collision_009_hull" type="mesh" mesh="link_009_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                      <geom name="gmesh_009" type="mesh" mesh="link_009_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                      <geom name="tpu_009" type="mesh" mesh="link_009_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                      <site name="c0_009_s1" pos="-0.00897581528 0 0.00465" />
+                      <site name="c0_009_s2" pos="-0.00839213772 0 0.01225" />
+                      <site name="c1_009_s1" pos="0.00897886281 0 0.00465" />
+                      <site name="c1_009_s2" pos="0.00839587372 0 0.01225" />
+                      <body name="link_010" pos="0 0 0.01345">
+                        <inertial mass="0.00217276" pos="9.70218637e-07 1.19701937e-05 0.00659381833" fullinertia="5.23148e-08 8.81741e-08 9.65784e-08 1.36749e-11 -3.40659e-12 1.92812e-11" />
+                        <joint name="j_010" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0423367" damping="0.00211684" />
+                        <geom name="collision_010_hull" type="mesh" mesh="link_010_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                        <geom name="gmesh_010" type="mesh" mesh="link_010_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                        <geom name="tpu_010" type="mesh" mesh="link_010_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                        <site name="c0_010_s1" pos="-0.00797126027 0 0.00415" />
+                        <site name="c0_010_s2" pos="-0.00743357505 0 0.01115" />
+                        <site name="c1_010_s1" pos="0.00797415735 0 0.00415" />
+                        <site name="c1_010_s2" pos="0.00743577204 0 0.01115" />
+                        <body name="link_011" pos="0 0 0.01225">
+                          <inertial mass="0.00173705" pos="1.52296563e-06 4.85782752e-06 0.00600288037" fullinertia="3.53078e-08 5.85926e-08 6.5078e-08 7.23264e-12 -5.43738e-12 5.4383e-12" />
+                          <joint name="j_011" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0331766" damping="0.00165883" />
+                          <geom name="collision_011_hull" type="mesh" mesh="link_011_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                          <geom name="gmesh_011" type="mesh" mesh="link_011_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                          <geom name="tpu_011" type="mesh" mesh="link_011_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                          <site name="c0_011_s1" pos="-0.00705611752 0 0.003675" />
+                          <site name="c0_011_s2" pos="-0.00656080844 0 0.010175" />
+                          <site name="c1_011_s1" pos="0.00705732822 0 0.003675" />
+                          <site name="c1_011_s2" pos="0.00656112171 0 0.010175" />
+                          <body name="link_012" pos="0 0 0.011175">
+                            <inertial mass="0.00139706" pos="1.27445886e-06 -2.40580012e-06 0.00547400812" fullinertia="2.39428e-08 3.96765e-08 4.4672e-08 8.91943e-12 -2.79663e-12 4.89462e-12" />
+                            <joint name="j_012" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.025599" damping="0.00127995" />
+                            <geom name="collision_012_hull" type="mesh" mesh="link_012_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                            <geom name="gmesh_012" type="mesh" mesh="link_012_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                            <geom name="tpu_012" type="mesh" mesh="link_012_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                            <site name="c0_012_s1" pos="-0.00621943402 0 0.0033" />
+                            <site name="c0_012_s2" pos="-0.00577042004 0 0.0092" />
+                            <site name="c1_012_s1" pos="0.00621902099 0 0.0033" />
+                            <site name="c1_012_s2" pos="0.00576738641 0 0.0092" />
+                            <body name="link_013" pos="0 0 0.0102">
+                              <inertial mass="0.00111873" pos="1.68707905e-06 -4.19750426e-06 0.0049834472" fullinertia="1.62025e-08 2.65375e-08 3.03354e-08 8.18376e-12 -2.24079e-12 -1.96772e-12" />
+                              <joint name="j_013" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.020352" damping="0.0010176" />
+                              <geom name="collision_013_hull" type="mesh" mesh="link_013_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                              <geom name="gmesh_013" type="mesh" mesh="link_013_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                              <geom name="tpu_013" type="mesh" mesh="link_013_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                              <site name="c0_013_s1" pos="-0.00545708502 0 0.002925" />
+                              <site name="c0_013_s2" pos="-0.00503839602 0 0.008425" />
+                              <site name="c1_013_s1" pos="0.00545540612 0 0.002925" />
+                              <site name="c1_013_s2" pos="0.00503595821 0 0.008425" />
+                              <body name="link_014" pos="0 0 0.009325">
+                                <inertial mass="0.00088975" pos="1.55945772e-06 -4.50696009e-06 0.00451550322" fullinertia="1.0928e-08 1.74384e-08 2.03075e-08 5.01712e-12 -1.08659e-12 -2.89923e-12" />
+                                <joint name="j_014" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0165745" damping="0.000828727" />
+                                <geom name="collision_014_hull" type="mesh" mesh="link_014_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                                <geom name="gmesh_014" type="mesh" mesh="link_014_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                                <geom name="tpu_014" type="mesh" mesh="link_014_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                                <site name="c0_014_s1" pos="-0.00475946017 0 0.0026" />
+                                <site name="c0_014_s2" pos="-0.0043704853 0 0.0077" />
+                                <site name="c1_014_s1" pos="0.00475668086 0 0.0026" />
+                                <site name="c1_014_s2" pos="0.00436700453 0 0.0077" />
+                                <body name="link_015" pos="0 0 0.0085">
+                                  <inertial mass="0.000722561" pos="4.56146607e-07 -5.8845041e-06 0.00411597768" fullinertia="7.54565e-09 1.18208e-08 1.40454e-08 4.78518e-12 2.31644e-12 -1.57499e-13" />
+                                  <joint name="j_015" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0132773" damping="0.000663867" />
+                                  <geom name="collision_015_hull" type="mesh" mesh="link_015_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                                  <geom name="gmesh_015" type="mesh" mesh="link_015_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                                  <geom name="tpu_015" type="mesh" mesh="link_015_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                                  <site name="c0_015_s1" pos="-0.00412548919 0 0.00225" />
+                                  <site name="c0_015_s2" pos="-0.00377007265 0 0.00695" />
+                                  <site name="c1_015_s1" pos="0.00412156201 0 0.00225" />
+                                  <site name="c1_015_s2" pos="0.00376549929 0 0.00695" />
+                                  <body name="link_016" pos="0 0 0.00775">
+                                    <inertial mass="0.000580232" pos="1.95175818e-05 -6.31262883e-06 0.00372950926" fullinertia="5.1761e-09 7.87327e-09 9.53661e-09 1.36735e-12 -6.89569e-12 1.06932e-12" />
+                                    <joint name="j_016" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.0105545" damping="0.000527723" />
+                                    <geom name="collision_016_hull" type="mesh" mesh="link_016_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                                    <geom name="gmesh_016" type="mesh" mesh="link_016_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                                    <geom name="tpu_016" type="mesh" mesh="link_016_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                                    <site name="c0_016_s1" pos="-0.00354936278 0 0.00195" />
+                                    <site name="c0_016_s2" pos="-0.00321761162 0 0.00635" />
+                                    <site name="c1_016_s1" pos="0.00354394118 0 0.00195" />
+                                    <site name="c1_016_s2" pos="0.00320805809 0 0.00635" />
+                                    <body name="link_017" pos="0 0 0.00705">
+                                      <inertial mass="0.000470004" pos="2.11636285e-05 6.85377835e-06 0.00338952697" fullinertia="3.64651e-09 5.21801e-09 6.50116e-09 1.85368e-11 -1.14378e-12 -4.9577e-13" />
+                                      <joint name="j_017" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.00885023" damping="0.000442512" />
+                                      <geom name="collision_017_hull" type="mesh" mesh="link_017_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                                      <geom name="gmesh_017" type="mesh" mesh="link_017_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                                      <geom name="tpu_017" type="mesh" mesh="link_017_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                                      <site name="c0_017_s1" pos="-0.00301682713 0 0.001775" />
+                                      <site name="c0_017_s2" pos="-0.00271464861 0 0.005775" />
+                                      <site name="c1_017_s1" pos="0.00301046857 0 0.001775" />
+                                      <site name="c1_017_s2" pos="0.00270639113 0 0.005775" />
+                                      <body name="link_018" pos="0 0 0.006475">
+                                        <inertial mass="0.000355784" pos="3.12230543e-05 -4.24654979e-06 0.00306846197" fullinertia="2.33915e-09 3.32356e-09 4.24155e-09 1.39308e-12 2.8518e-12 -6.99042e-14" />
+                                        <joint name="j_018" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.00688488" damping="0.000344244" />
+                                        <geom name="collision_018_hull" type="mesh" mesh="link_018_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                                        <geom name="gmesh_018" type="mesh" mesh="link_018_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                                        <geom name="tpu_018" type="mesh" mesh="link_018_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                                        <site name="c0_018_s1" pos="-0.00253789131 0 0.001475" />
+                                        <site name="c0_018_s2" pos="-0.00224866721 0 0.005275" />
+                                        <site name="c1_018_s1" pos="0.00252926257 0 0.001475" />
+                                        <site name="c1_018_s2" pos="0.00224124536 0 0.005275" />
+                                        <body name="link_019" pos="0 0 0.005875">
+                                          <inertial mass="0.000277553" pos="6.71155662e-05 -2.65779567e-05 0.00278784076" fullinertia="1.57163e-09 2.22158e-09 2.90514e-09 -1.02621e-11 4.90165e-12 -8.02711e-13" />
+                                          <joint name="j_019" type="hinge" axis="0 1 0" range="-0.525023 0.525023" stiffness="0.00581342" damping="0.000290671" />
+                                          <geom name="collision_019_hull" type="mesh" mesh="link_019_hull" mass="0" density="0" group="3" contype="1" conaffinity="1" rgba="0.95 0.45 0.08 0.45" />
+                                          <geom name="gmesh_019" type="mesh" mesh="link_019_pla" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.92 0.92 0.9 1" />
+                                          <geom name="tpu_019" type="mesh" mesh="link_019_tpu" mass="0" density="0" contype="0" conaffinity="0" group="1" rgba="0.08 0.08 0.08 1" />
+                                          <site name="c0_019_s1" pos="-0.00209659688 0 0.0013" />
+                                          <site name="c0_019_s2" pos="-0.00183437448 0 0.0048" />
+                                          <site name="c1_019_s1" pos="0.00208661209 0 0.0013" />
+                                          <site name="c1_019_s2" pos="0.00182222676 0 0.0048" />
+                                          <site name="tip_site" type="sphere" size="0.001" rgba="0 1 0 1" pos="0 0 0.0051" />
+                                        </body>
+                                      </body>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    </body>
+  </worldbody>
+  <tendon>
+    <spatial name="cable_0" width="0.0004" rgba="0.1 0.3 0.9 1">
+      <site site="c0_019_s2" />
+      <site site="c0_019_s1" />
+      <site site="c0_018_s2" />
+      <site site="c0_018_s1" />
+      <site site="c0_017_s2" />
+      <site site="c0_017_s1" />
+      <site site="c0_016_s2" />
+      <site site="c0_016_s1" />
+      <site site="c0_015_s2" />
+      <site site="c0_015_s1" />
+      <site site="c0_014_s2" />
+      <site site="c0_014_s1" />
+      <site site="c0_013_s2" />
+      <site site="c0_013_s1" />
+      <site site="c0_012_s2" />
+      <site site="c0_012_s1" />
+      <site site="c0_011_s2" />
+      <site site="c0_011_s1" />
+      <site site="c0_010_s2" />
+      <site site="c0_010_s1" />
+      <site site="c0_009_s2" />
+      <site site="c0_009_s1" />
+      <site site="c0_008_s2" />
+      <site site="c0_008_s1" />
+      <site site="c0_007_s2" />
+      <site site="c0_007_s1" />
+      <site site="c0_006_s2" />
+      <site site="c0_006_s1" />
+      <site site="c0_005_s2" />
+      <site site="c0_005_s1" />
+      <site site="c0_004_s2" />
+      <site site="c0_004_s1" />
+      <site site="c0_003_s2" />
+      <site site="c0_003_s1" />
+      <site site="c0_002_s2" />
+      <site site="c0_002_s1" />
+      <site site="c0_001_s2" />
+      <site site="c0_001_s1" />
+    </spatial>
+    <spatial name="cable_1" width="0.0004" rgba="0.1 0.3 0.9 1">
+      <site site="c1_019_s2" />
+      <site site="c1_019_s1" />
+      <site site="c1_018_s2" />
+      <site site="c1_018_s1" />
+      <site site="c1_017_s2" />
+      <site site="c1_017_s1" />
+      <site site="c1_016_s2" />
+      <site site="c1_016_s1" />
+      <site site="c1_015_s2" />
+      <site site="c1_015_s1" />
+      <site site="c1_014_s2" />
+      <site site="c1_014_s1" />
+      <site site="c1_013_s2" />
+      <site site="c1_013_s1" />
+      <site site="c1_012_s2" />
+      <site site="c1_012_s1" />
+      <site site="c1_011_s2" />
+      <site site="c1_011_s1" />
+      <site site="c1_010_s2" />
+      <site site="c1_010_s1" />
+      <site site="c1_009_s2" />
+      <site site="c1_009_s1" />
+      <site site="c1_008_s2" />
+      <site site="c1_008_s1" />
+      <site site="c1_007_s2" />
+      <site site="c1_007_s1" />
+      <site site="c1_006_s2" />
+      <site site="c1_006_s1" />
+      <site site="c1_005_s2" />
+      <site site="c1_005_s1" />
+      <site site="c1_004_s2" />
+      <site site="c1_004_s1" />
+      <site site="c1_003_s2" />
+      <site site="c1_003_s1" />
+      <site site="c1_002_s2" />
+      <site site="c1_002_s1" />
+      <site site="c1_001_s2" />
+      <site site="c1_001_s1" />
+    </spatial>
+  </tendon>
+  <actuator><position class="cable_pos" name="act_c0" tendon="cable_0" /><position class="cable_pos" name="act_c1" tendon="cable_1" /></actuator>
+  <keyframe><key name="rest" ctrl="0.250098 0.250101" /></keyframe>
+</mujoco>
