@@ -11,6 +11,7 @@ Standard library only. Every command reads rig.local.json ("host": "pi").
   spirob-pi fetch SESSION   copy one raw Pi session folder to ~/SpiRob_Data/fetched
 """
 import argparse
+import ast
 import io
 import json
 from pathlib import Path
@@ -25,9 +26,10 @@ from spirob.paths import PACKAGE, REPO, RIG, RIG_LOCAL, data_root
 from spirob.pi.connection import remote_command
 from spirob.pi.hosts import is_pi, remote_section, RETIRED
 
-# The part of the repository the Pi runs: no GUI, no MuJoCo.
-PI_PACKAGES = ('pi', 'camera', 'drive')
-PI_MODULES = ('__init__.py', 'paths.py', 'rig.py')
+# What the Pi runs: the modules the workstation starts there over SSH, plus the read-only serial
+# diagnostic. The bundle is these and everything they import, nothing else (no GUI, no MuJoCo).
+PI_ENTRY_POINTS = ('spirob.pi.actuation', 'spirob.pi.run_storage', 'spirob.pi.diagnostics',
+                   'spirob.pi.camera_maintenance', 'spirob.camera.server', 'spirob.drive.diagnose')
 PI_RIG_FILES = ('actuation.json', 'spool.json', 'setup.json')
 REQUIREMENTS = REPO / 'requirements-pi.txt'
 
@@ -37,15 +39,45 @@ def ssh(rig, command, tty=False, **kw):
                            rig['ssh_host'], command], **({'check': True} | kw))
 
 
+def _module_file(name):
+    path = PACKAGE.parent.joinpath(*name.split('.'))
+    for candidate in (path / '__init__.py', path.with_suffix('.py')):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def pi_files():
+    """Source files the Pi needs: PI_ENTRY_POINTS and every spirob module they import, at any
+    depth (imports inside functions included), with the package __init__ files on the way."""
+    seen, todo = set(), list(PI_ENTRY_POINTS)
+    while todo:
+        name = todo.pop()
+        if name in seen or _module_file(name) is None:
+            continue
+        seen.add(name)
+        parts = name.split('.')
+        todo += ['.'.join(parts[:i]) for i in range(1, len(parts))]
+        path = _module_file(name)
+        package = name if path.name == '__init__.py' else name.rpartition('.')[0]
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                todo += [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = node.module or ''
+                if node.level:
+                    stem = package.split('.')[:len(package.split('.')) - node.level + 1]
+                    base = '.'.join(stem + ([base] if base else []))
+                todo += [base] + [f'{base}.{alias.name}' for alias in node.names]
+    return sorted(_module_file(name) for name in seen if name.split('.')[0] == 'spirob')
+
+
 def pi_bundle(rig_path=RIG_LOCAL):
     """The workstation's own code and rig inputs, so the Pi runs exactly what the GUI expects."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode='w:gz') as tar:
-        for name in PI_MODULES:
-            tar.add(PACKAGE / name, arcname='src/spirob/' + name)
-        for package in PI_PACKAGES:
-            for path in sorted((PACKAGE / package).glob('*.py')):
-                tar.add(path, arcname=f'src/spirob/{package}/{path.name}')
+        for path in pi_files():
+            tar.add(path, arcname='src/' + path.relative_to(PACKAGE.parent).as_posix())
         for name in PI_RIG_FILES:
             tar.add(RIG / name, arcname='rig/' + name)
         tar.add(rig_path, arcname='rig.local.json')

@@ -64,6 +64,10 @@ with tempfile.TemporaryDirectory() as scratch:
     check('Bundle carries no GUI, analysis or fitting code',
           not any(n.startswith(('src/spirob/ui', 'src/spirob/identify', 'src/spirob/analysis', 'src/spirob/sim'))
                   for n in names))
+    check('...nor the motor bench window or its plots (only what the Pi imports)',
+          not any(n in names for n in ('src/spirob/drive/ui.py', 'src/spirob/drive/plots.py',
+                                       'src/spirob/drive/theme.py', 'src/spirob/pi/deploy.py')),
+          sorted(n for n in names if n.endswith('.py')))
 
     rig = json.loads((root/'rig.local.json').read_text())
     rig['pi'].update(root=str(root), data_root=str(root/'data'), token_file=str(root/'token.txt'),
