@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from spirob.paths import LAB_LOCAL, PACKAGE, REPO, data_root
-from spirob.rig import save_setup
+from spirob.rig import model_label, save_setup
 from spirob.ui.appearance import apply_theme, theme_figure
 from spirob.analysis.comparator import Comparator
 from spirob.sim.model import SpiRobModel
@@ -457,7 +457,9 @@ class Window(QMainWindow):
         self.last_display = self.last_plot = 0.
         self.history = []
         self.scan_busy = False
-        self.setWindowTitle('SpiRob Lab 0.9.1 — connect · move · compare')
+        # The model in use is always on screen: rig/setup.json → robot.model (the demo: v1).
+        self.model_label=model_label(self.config['model'])
+        self.setWindowTitle('SpiRob Lab 0.9.1 — model '+self.model_label+(' — DEMO (recorded photos)' if self.demo else ''))
         self.setMinimumSize(1040,650)
         available=QApplication.primaryScreen().availableGeometry()
         self.resize(min(1440,max(1040,available.width()-48)),min(900,max(650,available.height()-64)))

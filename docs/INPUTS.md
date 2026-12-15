@@ -73,6 +73,12 @@ To add a model, make a new folder (keep the XML's relative `meshes/` paths), poi
 `robot.model` at it and run `spirob-pi check`. The Lab checks the XML at start-up: horizontal
 bending plane, gravity along −Z, plane height from `robot.table`.
 
+**Which model is in use** shows in the Lab's title bar, for example
+`model v2_print_20261201/spirob_robot.xml (855a5376)`, and on the first line of
+`spirob-pi check`. The demo shows the v1 model and says DEMO. The eight hex digits are the start
+of the XML's SHA-256: the same digits begin `xml_in_sha256` in a fit report and the
+`model_hashes` entry in a campaign record, so you can tell which model any result came from.
+
 ## How the inputs travel
 
 ```

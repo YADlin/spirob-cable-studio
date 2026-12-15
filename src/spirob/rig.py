@@ -45,6 +45,20 @@ def model_xml(rig_dir=None):
     return rig_path(setup(rig_dir)['robot']['model'], rig_dir)
 
 
+def model_label(xml, rig_dir=None):
+    """Which model a file is, for people: 'v2_print_20261201/spirob_robot.xml (855a5376)'.
+
+    The folder under rig/model/ names the version; the first 8 hex digits of the XML's SHA-256
+    match `xml_in_sha256` in fit reports and the `model_hashes` of campaign records."""
+    xml = Path(xml).resolve()
+    models = (Path(rig_dir) if rig_dir else RIG).resolve() / 'model'
+    try:
+        name = xml.relative_to(models).as_posix()
+    except ValueError:
+        name = str(xml)
+    return f'{name} ({hashlib.sha256(xml.read_bytes()).hexdigest()[:8]})'
+
+
 # --- motors -------------------------------------------------------------------------
 
 def drive_settings(rig_dir=None):
