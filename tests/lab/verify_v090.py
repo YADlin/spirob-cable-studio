@@ -40,7 +40,7 @@ def main():
     assert targets(225,150,20,rests,p)==[300,150]
     assert independent_targets([150,300],[20,15],rests,p)==[150,300]
     for fn in (lambda:targets(225,151,20,rests,p),lambda:independent_targets([149,250],[1,1],rests,p),
-               lambda:independent_targets([250,250],[20.01,1],rests,p),lambda:validate_profile(dict(p,rest_lengths_mm=[220,float('nan')]))):rejected(fn)
+               lambda:independent_targets([250,250],[p['max_speed_mm_s']+.01,1],rests,p),lambda:validate_profile(dict(p,rest_lengths_mm=[220,float('nan')]))):rejected(fn)
     shifted=[240.,235.];assert np.allclose(model_bounds(model,shifted),np.array([[150,300],[150,300]])+np.array(shifted)[:,None]-np.array(rests)[:,None])
     print('PASS model geometry, position PD, mapping, reference serialization and limits',flush=True)
 

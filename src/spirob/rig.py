@@ -36,6 +36,16 @@ def setup(rig_dir=None):
     return _read('setup.json', rig_dir)
 
 
+def operating_speed_mm_s(rig_dir=None):
+    """The cable speed ceiling every tool obeys: motion.max_speed_mm_s in rig/setup.json."""
+    from spirob.pi.motion_profile import DEFAULT_SPEED, MAX_SPEED
+    try:
+        speed = float(setup(rig_dir)['motion']['max_speed_mm_s'])
+    except (OSError, KeyError, TypeError, ValueError):
+        return DEFAULT_SPEED
+    return min(speed, MAX_SPEED)
+
+
 def rig_path(relative, rig_dir=None):
     """A path written in rig/setup.json (relative to rig/) as an absolute path."""
     return (Path(rig_dir or RIG) / relative).resolve()

@@ -15,6 +15,8 @@ import pyqtgraph.exporters
 from .config import RigSettings
 from .pair_controls import PairControls
 from .model import Settings, Rejected, finite
+from spirob.rig import operating_speed_mm_s
+SPEED_LIMIT = operating_speed_mm_s()
 from .rig import FRESH_SECONDS
 from .worker import Worker
 from .plots import Plots, COLORS
@@ -122,7 +124,7 @@ class Studio(Q.QMainWindow):
             w['enable']=button('Enable / hold here',lambda _=False,i=i:self.command('enable',{'indices':[i]}),'primary')
             w['release']=button('Release',lambda _=False,i=i:self.release(i))
             g.addWidget(w['enable'],1,0); g.addWidget(w['release'],1,1)
-            w['step']=number(1,.01,2000,2,' mm'); w['speed']=number(5,.05,20,2,' mm/s')
+            w['step']=number(1,.01,2000,2,' mm'); w['speed']=number(5,.05,SPEED_LIMIT,2,' mm/s')
             g.addWidget(label('Jog distance per click'),2,0); g.addWidget(label('Jog speed'),2,1)
             g.addWidget(w['step'],3,0); g.addWidget(w['speed'],3,1)
             w['minus']=button('− Take in',lambda _=False,i=i:self.jog(i,-1))
@@ -133,7 +135,7 @@ class Studio(Q.QMainWindow):
             w['rest_length'].setPrefix('Rest L: ')
             w['rest']=button('Set rest here',lambda _=False,i=i:self.set_rest(i))
             g.addWidget(w['rest_length'],5,0); g.addWidget(w['rest'],5,1)
-            w['target']=number(0,-70,70,2,' mm'); w['target_speed']=number(5,.05,20,2,' mm/s')
+            w['target']=number(0,-70,70,2,' mm'); w['target_speed']=number(5,.05,SPEED_LIMIT,2,' mm/s')
             g.addWidget(label('Target from rest'),6,0); g.addWidget(label('Target speed'),6,1)
             g.addWidget(w['target'],7,0); g.addWidget(w['target_speed'],7,1)
             w['move']=button('Move to target',lambda _=False,i=i:self.move_axis(i))
@@ -188,7 +190,7 @@ class Studio(Q.QMainWindow):
         self.trial_table.setMinimumHeight(220); layout.addWidget(self.trial_table)
         row=Q.QHBoxLayout(); self.add_row_button=button('Add',self.add_trial_row); row.addWidget(self.add_row_button)
         self.remove_row_button=button('Remove',self.remove_trial_row); row.addWidget(self.remove_row_button); layout.addLayout(row)
-        form=Q.QFormLayout(); self.trial_speed=number(5,.05,20,2,' mm/s'); self.repeats=Q.QSpinBox(); self.repeats.setRange(1,20)
+        form=Q.QFormLayout(); self.trial_speed=number(5,.05,SPEED_LIMIT,2,' mm/s'); self.repeats=Q.QSpinBox(); self.repeats.setRange(1,20)
         form.addRow('Cable speed',self.trial_speed); form.addRow('Repetitions',self.repeats); layout.addLayout(form)
         self.start_trial_button=button('Start move–settle–hold trial',self.start_trial,'primary'); layout.addWidget(self.start_trial_button)
         layout.addWidget(button('Stop / abort',lambda:self.command('stop')))
@@ -385,7 +387,7 @@ class Studio(Q.QMainWindow):
                     if kind==0 and not 1<=row[0]<=10000: raise Rejected('A is stored in mm; invalid mean')
                     if not -1000<=row[-2]<=1000: raise Rejected('Invalid target/difference')
                 if type(data['repeats']) is not int or not 1<=data['repeats']<=20 or len(data['rows'])*data['repeats']>200: raise Rejected('Invalid repeat count')
-                if not .05<=finite(data['speed_mm_s'],'Speed')<=20: raise Rejected('Invalid speed')
+                if not .05<=finite(data['speed_mm_s'],'Speed')<=SPEED_LIMIT: raise Rejected('Invalid speed')
                 self.trial_kind.setCurrentIndex(kind); self.trial_table.setRowCount(0)
                 for row in data['rows']: self.add_trial_row(False,[row[0]/1000,2*row[1],row[2]] if kind==0 else row)
                 self.repeats.setValue(data['repeats']); self.trial_speed.setValue(data['speed_mm_s'])

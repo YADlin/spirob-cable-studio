@@ -28,7 +28,7 @@ def targets(mean_mm, difference_mm, speed_mm_s, rests, difference_limit_mm=70.):
     if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
         raise ValueError('Mean, difference and speed must be finite numbers')
     if not .05 <= speed_mm_s <= limits(rests,difference_limit_mm)['max_speed_mm_s']:
-        raise ValueError('Speed exceeds the session ceiling (controller maximum 20 mm/s)')
+        raise ValueError('Speed exceeds the session ceiling (motion.max_speed_mm_s in rig/setup.json)')
     policy = limits(rests, difference_limit_mm)
     if abs(difference_mm) > policy['difference_mm']:
         raise ValueError(f"Full cable difference exceeds the selected ±{policy['difference_mm']:g} mm limit")

@@ -4,7 +4,8 @@ import json
 import subprocess
 import numpy as np
 from PySide6.QtWidgets import QDialog,QVBoxLayout,QGridLayout,QLabel,QDoubleSpinBox,QPushButton,QDialogButtonBox
-from spirob.pi.motion_profile import validate_profile
+from spirob.pi.motion_profile import MAX_SPEED, validate_profile
+from spirob.rig import operating_speed_mm_s
 
 
 def model_bounds(model, rests, setup=None, parameters=None):
@@ -21,7 +22,7 @@ def model_bounds(model, rests, setup=None, parameters=None):
 def model_profile(model):
     rests=(1000*model.neutral_lengths).tolist()
     return validate_profile(dict(rest_lengths_mm=rests,absolute_bounds_mm=model_bounds(model,rests),
-        max_speed_mm_s=20.,setup_travel_mm=150.,difference_mm=150.))
+        max_speed_mm_s=operating_speed_mm_s(),setup_travel_mm=150.,difference_mm=150.))
 
 
 class MotionSettings(QDialog):
@@ -39,7 +40,7 @@ class MotionSettings(QDialog):
             for col,v in enumerate([p['rest_lengths_mm'][i],*p['absolute_bounds_mm'][i]],1):
                 box=QDoubleSpinBox();box.setDecimals(6);box.setRange(.001,10000);box.setValue(v);grid.addWidget(box,i+1,col);boxes.append(box)
             self.fields.append(boxes)
-        self.speed=QDoubleSpinBox();self.speed.setRange(.05,20);self.speed.setValue(p['max_speed_mm_s'])
+        self.speed=QDoubleSpinBox();self.speed.setRange(.05,MAX_SPEED);self.speed.setValue(p['max_speed_mm_s'])
         self.setup=QDoubleSpinBox();self.setup.setRange(.5,1000);self.setup.setValue(p['setup_travel_mm'])
         grid.addWidget(QLabel('Speed ceiling [mm/s]'),3,0,1,2);grid.addWidget(self.speed,3,2)
         grid.addWidget(QLabel('Unreferenced setup travel ± [mm]'),4,0,1,2);grid.addWidget(self.setup,4,2)

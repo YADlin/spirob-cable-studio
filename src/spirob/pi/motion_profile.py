@@ -3,7 +3,8 @@ import base64
 import json
 import math
 
-MAX_SPEED = 20.0  # Matches the existing motor controller's application ceiling.
+MAX_SPEED = 50.0      # Hard cap; the operating ceiling is motion.max_speed_mm_s in rig/setup.json.
+DEFAULT_SPEED = 20.0  # Used only when a profile does not state max_speed_mm_s.
 
 
 def validate_profile(profile, rests=None):
@@ -23,11 +24,11 @@ def validate_profile(profile, rests=None):
         raise ValueError('References must exceed 70 mm, lie within positive limits, and travel must not exceed 1000 mm from reference.')
     if rests is not None and any(abs(a-b)>1e-6 for a,b in zip(rr,rests)):
         raise ValueError('Motion profile and session reference lengths disagree.')
-    speed = number(p.get('max_speed_mm_s', MAX_SPEED))
+    speed = number(p.get('max_speed_mm_s', DEFAULT_SPEED))
     setup = number(p.get('setup_travel_mm', 150.))
     difference = number(p.get('difference_mm', max(bb[0][1]-bb[1][0],bb[1][1]-bb[0][0])))
     if not .05 <= speed <= MAX_SPEED or not .5 <= setup <= 1000 or not 1 <= difference <= 10000:
-        raise ValueError('Speed ceiling: 0.05..20 mm/s; setup travel: 0.5..1000 mm; difference: 1..10000 mm.')
+        raise ValueError(f'Speed ceiling: 0.05..{MAX_SPEED:g} mm/s; setup travel: 0.5..1000 mm; difference: 1..10000 mm.')
     return dict(rest_lengths_mm=rr, absolute_bounds_mm=bb, max_speed_mm_s=speed,
                 setup_travel_mm=setup, difference_mm=difference,
                 travel_mm=max(max(r-lo,hi-r) for r,(lo,hi) in zip(rr,bb)))

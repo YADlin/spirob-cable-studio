@@ -73,22 +73,22 @@
   },
   "motion": {
     "rest_lengths_mm": [
-      227.35331441047117,
-      227.3533144104711
+      250,
+      250
     ],
     "absolute_bounds_mm": [
       [
-        150.0,
-        300.0
+        170.0,
+        320.0
       ],
       [
-        150.0,
-        300.0
+        170.0,
+        320.0
       ]
     ],
-    "max_speed_mm_s": 20.0,
+    "max_speed_mm_s": 30.0,
     "setup_travel_mm": 150.0,
     "difference_mm": 150.0,
-    "travel_mm": 77.35331441047117
+    "travel_mm": 80.0
   }
 }

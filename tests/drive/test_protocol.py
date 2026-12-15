@@ -61,7 +61,7 @@ class GeometryTests(unittest.TestCase):
         for changes in ({"diameter_basis": None}, {"diameter_basis": "core", "cable_diameter_mm": None},
                         {"payout_sign": None}, {"payout_sign": True},
                         {"spool_diameter_mm": 0}, {"spool_diameter_mm": math.nan},
-                        {"calibrated_mm_per_rev": -2}, {"speed_mm_s": 20.01},
+                        {"calibrated_mm_per_rev": -2}, {"speed_mm_s": 50.01},
                         {"device_id": 0}, {"rest_length_mm": 70}):
             with self.subTest(changes=changes), self.assertRaises(Rejected):
                 replace(CFG, **changes).validate()

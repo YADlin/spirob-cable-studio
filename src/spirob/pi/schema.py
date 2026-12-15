@@ -3,6 +3,7 @@ from dataclasses import dataclass, asdict
 import json
 import math
 from pathlib import Path
+from spirob.pi.motion_profile import MAX_SPEED
 
 
 def numeric(value, name, low, high):
@@ -61,7 +62,7 @@ class Trial:
             lengths = [numeric(row[f"cable_{i+1}_mm"], f"cable {i+1}", r-70, r+70)
                        for i, r in enumerate(rests)]
             steps.append(Step(*lengths, numeric(row["hold_s"], "hold_s", 0, 120)))
-        return cls(name, rests, numeric(data["speed_mm_s"], "speed_mm_s", .05, 20),
+        return cls(name, rests, numeric(data["speed_mm_s"], "speed_mm_s", .05, MAX_SPEED),
                    repeats, numeric(data["pre_roll_s"], "pre_roll_s", 0, 120),
                    numeric(data["post_roll_s"], "post_roll_s", 0, 120),
                    numeric(data["timeout_s"], "timeout_s", 5, 3600), tuple(steps))
