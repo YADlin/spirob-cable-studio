@@ -613,7 +613,6 @@ class Window(QMainWindow):
         self.dots_box.toggled.connect(self.change_vision_method)
         parameters=QGridLayout();form.addLayout(parameters)
         self.kbox=self.number(engine.p['k2'],.001,10.,7)
-        from spirob.sim.model import SpiRobModel
         self.dbox=self.number(engine.d2,0.,2.,7)
         parameters.addWidget(QLabel('k₂ [N m/rad]'),0,0);parameters.addWidget(self.kbox,0,1)
         parameters.addWidget(QLabel('d₂ [N m s/rad]'),1,0);parameters.addWidget(self.dbox,1,1)
