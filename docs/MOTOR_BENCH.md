@@ -49,7 +49,7 @@ In the **Jog** tab, enter the desired distance per click (for example 1, 5 or 10
 
 Each click makes one finite position move. The UI permits positive steps from 0.01 to 2000 mm, but the controller only accepts endpoints inside the active cable window and signed 32-bit count range. A 10 mm step is usable from the centre of a ±70 mm window; it is rejected when only 5 mm remains. Short moves still include serial communication, acceleration/deceleration and three stationary samples, so step size and speed affect perceived jogging differently. This is not continuous press-and-hold jogging.
 
-Cable speeds are 0.05–20 mm/s, with an additional 2000 base-motor-RPM application ceiling for small calibrations. These are software ceilings, not validated safe operating speeds for a loaded SpiRob. Speed changes apply to the next move; the running cable's speed fields are locked until it settles. Acceleration remains the imported raw driver setting.
+Cable speeds are 0.05 mm/s up to `motion.max_speed_mm_s` in `rig/setup.json` (30 mm/s), with hard caps of 50 mm/s and 3600 base-motor RPM. These are software ceilings, not validated safe operating speeds for a loaded SpiRob. Speed changes apply to the next move; the running cable's speed fields are locked until it settles. Acceleration remains the imported raw driver setting.
 
 ## Mean and difference control
 

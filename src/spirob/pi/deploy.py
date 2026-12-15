@@ -151,7 +151,9 @@ def main():
         collect(rig)
     elif args.command == 'check':
         from spirob.analysis.model_check import check_config
+        from spirob.rig import model_label, model_xml
         model_ok, model_lines = check_config()
+        print(f'Model XML in use (rig/setup.json): rig/model/{model_label(model_xml())}')
         print('Model XML check:\n  ' + '\n  '.join(model_lines))
         if not model_ok:
             print('WARNING: the model XML does not match the horizontal rig.')

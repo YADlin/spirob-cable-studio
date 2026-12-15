@@ -1,5 +1,13 @@
 # Changes
 
+## 4.1.0: speed ceiling from rig/setup.json (2026-12-15)
+
+- `motion.max_speed_mm_s` in `rig/setup.json` is now the one cable speed ceiling for the Lab,
+  the Pi and the motor bench. It is 30 mm/s. The code keeps only hard caps for typos:
+  50 mm/s and 3600 base-motor RPM (30 mm/s needs ~2088 RPM; the motor is rated 18000 no load).
+- New rest lengths 250 mm and bounds 170–320 mm per cable.
+- The Lab title bar and `spirob-pi check` name the model XML in use.
+
 ## 4.0.0: one repository layout (2026-12-15)
 
 The motor bench, the Lab and the fitting tool became one Python project with one set of inputs.

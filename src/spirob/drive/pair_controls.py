@@ -6,6 +6,7 @@ previews targets. An optional release action submits one finite paired move.
 import math
 from PySide6 import QtCore, QtWidgets as Q
 from .model import TRAVEL_MM
+from spirob.rig import operating_speed_mm_s
 
 
 def spin(value, low, high, decimals, suffix, step):
@@ -73,7 +74,7 @@ class PairControls(Q.QWidget):
         self.copy = Q.QPushButton('Copy live lengths')
         row.addWidget(self.equal); row.addWidget(self.copy); layout.addLayout(row)
         row = Q.QHBoxLayout(); row.addWidget(text('Cable speed'))
-        self.speed = spin(5, .05, 20, 2, ' mm/s', 1); row.addWidget(self.speed)
+        self.speed = spin(5, .05, operating_speed_mm_s(), 2, ' mm/s', 1); row.addWidget(self.speed)
         layout.addLayout(row)
         self.auto = Q.QCheckBox('Move when a slider is released'); self.auto.setChecked(True)
         layout.addWidget(self.auto)

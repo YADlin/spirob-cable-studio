@@ -36,6 +36,16 @@ def setup(rig_dir=None):
     return _read('setup.json', rig_dir)
 
 
+def operating_speed_mm_s(rig_dir=None):
+    """The cable speed ceiling every tool obeys: motion.max_speed_mm_s in rig/setup.json."""
+    from spirob.pi.motion_profile import DEFAULT_SPEED, MAX_SPEED
+    try:
+        speed = float(setup(rig_dir)['motion']['max_speed_mm_s'])
+    except (OSError, KeyError, TypeError, ValueError):
+        return DEFAULT_SPEED
+    return min(speed, MAX_SPEED)
+
+
 def rig_path(relative, rig_dir=None):
     """A path written in rig/setup.json (relative to rig/) as an absolute path."""
     return (Path(rig_dir or RIG) / relative).resolve()
@@ -43,6 +53,20 @@ def rig_path(relative, rig_dir=None):
 
 def model_xml(rig_dir=None):
     return rig_path(setup(rig_dir)['robot']['model'], rig_dir)
+
+
+def model_label(xml, rig_dir=None):
+    """Which model a file is, for people: 'v2_print_20261201/spirob_robot.xml (855a5376)'.
+
+    The folder under rig/model/ names the version; the first 8 hex digits of the XML's SHA-256
+    match `xml_in_sha256` in fit reports and the `model_hashes` of campaign records."""
+    xml = Path(xml).resolve()
+    models = (Path(rig_dir) if rig_dir else RIG).resolve() / 'model'
+    try:
+        name = xml.relative_to(models).as_posix()
+    except ValueError:
+        name = str(xml)
+    return f'{name} ({hashlib.sha256(xml.read_bytes()).hexdigest()[:8]})'
 
 
 # --- motors -------------------------------------------------------------------------

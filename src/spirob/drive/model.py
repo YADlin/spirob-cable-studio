@@ -11,7 +11,9 @@ from pathlib import Path
 
 COUNTS_PER_REV = 133600
 GEAR_RATIO = 100
-MAX_SPEED_MM_S = 20.0  # Application limit, not a motor/mechanism rating.
+# Hard software cap that catches typos. The operating limit is motion.max_speed_mm_s in
+# rig/setup.json, which must stay at or below this. Not a motor/mechanism rating.
+MAX_SPEED_MM_S = 50.0
 # The RMCS-2303 overspeeds short fast moves. 8 Dec 2026, 110 recorded campaign moves: every move
 # commanded at 15–20 mm/s and planned to last under 0.75 s ran 1.1–2.0x too fast (12.5 mm at
 # 20 mm/s ran at 40 mm/s and tripped the encoder-jump fault); every move planned to last 0.8 s or
@@ -28,7 +30,9 @@ def move_speed(requested_mm_s, distance_mm):
     if v <= FREE_SPEED_MM_S:
         return v
     return min(v, max(FREE_SPEED_MM_S, abs(float(distance_mm)) / MIN_FAST_MOVE_S))
-MAX_MOTOR_RPM = 2000  # Also bound commands for unusually small calibrations.
+# Base-motor RPM cap (RMCS-5024: 18000 RPM no load, 100:1 gearbox). 50 mm/s on the 27 mm
+# spool needs ~3480 RPM. Also bounds commands for unusually small calibrations.
+MAX_MOTOR_RPM = 3600
 TRAVEL_MM = 70.0
 I32_MIN, I32_MAX = -(1 << 31), (1 << 31) - 1
 

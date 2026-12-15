@@ -53,8 +53,15 @@ Turns motor revolutions into cable length:
 | | `image_to_model` | The 2-D image-to-model alignment (scale, offset, rotation, cable mapping and signs) |
 | | `lab_fit` | The Lab's comparison parameters for this model |
 | `motion` | `rest_lengths_mm` | Cable length of each cable at rest, the reference all moves are measured from |
-| | `absolute_bounds_mm` | Hard length window per cable |
-| | `difference_mm`, `travel_mm`, `setup_travel_mm`, `max_speed_mm_s` | Session limits sent to the Pi with every Connect |
+| | `absolute_bounds_mm` | Hard length window per cable. After the rest length is declared, targets outside it are refused and a measured drift outside it stops the motors |
+| | `setup_travel_mm` | Before the rest length is declared: how far each cable may jog either way from where it was at Connect |
+| | `difference_mm` | Largest allowed \|L1 − L2\| between the two cables |
+| | `max_speed_mm_s` | Cable speed ceiling for the Lab, the Pi and the motor bench (30 mm/s). The code adds hard caps of 50 mm/s and 3600 base-motor RPM |
+| | `travel_mm` | Derived, not a setting: the largest distance from a rest length to its bound. The Lab recomputes it |
+
+Octa keeps its own copy of these values in its robot card (`~/robot.yaml` on the Pi):
+`travel_limit_m` = `setup_travel_mm`, `max_cable_speed_m_s` = `max_speed_mm_s`, and
+`spool_radius_m` = (spool + cable diameter) / 2. Change both when you change one.
 
 The Lab's **Motion settings** dialog and **Apply alignment** write `motion` and
 `camera.image_to_model` here. Your own preferences (theme, analysis mode) stay in
@@ -72,6 +79,12 @@ One folder per model version, each with its XML and its own `meshes/`:
 To add a model, make a new folder (keep the XML's relative `meshes/` paths), point
 `robot.model` at it and run `spirob-pi check`. The Lab checks the XML at start-up: horizontal
 bending plane, gravity along −Z, plane height from `robot.table`.
+
+**Which model is in use** shows in the Lab's title bar, for example
+`model v2_print_20261201/spirob_robot.xml (855a5376)`, and on the first line of
+`spirob-pi check`. The demo shows the v1 model and says DEMO. The eight hex digits are the start
+of the XML's SHA-256: the same digits begin `xml_in_sha256` in a fit report and the
+`model_hashes` entry in a campaign record, so you can tell which model any result came from.
 
 ## How the inputs travel
 

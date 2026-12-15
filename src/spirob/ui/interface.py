@@ -26,7 +26,8 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from spirob.paths import LAB_LOCAL, PACKAGE, REPO, data_root
-from spirob.rig import save_setup
+from spirob.rig import model_label, save_setup
+from spirob.pi.motion_profile import MAX_SPEED
 from spirob.ui.appearance import apply_theme, theme_figure
 from spirob.analysis.comparator import Comparator
 from spirob.sim.model import SpiRobModel
@@ -457,7 +458,9 @@ class Window(QMainWindow):
         self.last_display = self.last_plot = 0.
         self.history = []
         self.scan_busy = False
-        self.setWindowTitle('SpiRob Lab 0.9.1 — connect · move · compare')
+        # The model in use is always on screen: rig/setup.json → robot.model (the demo: v1).
+        self.model_label=model_label(self.config['model'])
+        self.setWindowTitle('SpiRob Lab 0.9.1 — model '+self.model_label+(' — DEMO (recorded photos)' if self.demo else ''))
         self.setMinimumSize(1040,650)
         available=QApplication.primaryScreen().availableGeometry()
         self.resize(min(1440,max(1040,available.width()-48)),min(900,max(650,available.height()-64)))
@@ -509,7 +512,7 @@ class Window(QMainWindow):
         motion_row.addWidget(QLabel('Analysis motion'));motion_row.addWidget(self.motor_mode,1)
         self.motion_stack=QStackedWidget();motion.addWidget(self.motion_stack,1)
         self.motor_mode.currentIndexChanged.connect(self.motion_stack.setCurrentIndex)
-        self.mean=self.number(sum(self.motion_profile['rest_lengths_mm'])/2,.001,10000.,3);self.difference=self.number(0.,-150.,150.,3);self.speed=self.number(1.,.05,20.,2)
+        self.mean=self.number(sum(self.motion_profile['rest_lengths_mm'])/2,.001,10000.,3);self.difference=self.number(0.,-150.,150.,3);self.speed=self.number(1.,.05,MAX_SPEED,2)
         mean_panel=QWidget();mean_grid=QGridLayout(mean_panel);mean_grid.setContentsMargins(0,0,0,0);self.motion_stack.addWidget(mean_panel)
         for i,(label,box) in enumerate((('Mean length [mm]',self.mean),('Full difference [mm]',self.difference),('Speed [mm/s]',self.speed))):
             mean_grid.addWidget(QLabel(label),0,i);mean_grid.addWidget(box,1,i);box.valueChanged.connect(self.show_targets)
@@ -525,7 +528,7 @@ class Window(QMainWindow):
         for col,label in enumerate(['Cable','Target [mm]','Speed [mm/s]','']):independent.addWidget(QLabel(label),0,col)
         for axis in (0,1):
             independent.addWidget(QLabel(f'Cable {axis+1}'),1+axis,0)
-            target=self.number(self.motion_profile['rest_lengths_mm'][axis],.001,10000.,6);speed=self.number(1.,.05,20.,2)
+            target=self.number(self.motion_profile['rest_lengths_mm'][axis],.001,10000.,6);speed=self.number(1.,.05,MAX_SPEED,2)
             self.length_targets.append(target);self.length_speeds.append(speed)
             independent.addWidget(target,1+axis,1);independent.addWidget(speed,1+axis,2)
             button=QPushButton(f'Move cable {axis+1} only');self.length_buttons.append(button);independent.addWidget(button,1+axis,3)
@@ -542,7 +545,7 @@ class Window(QMainWindow):
         cable.addWidget(self.setup_enable,0,0,1,2);cable.addWidget(self.reference_button,0,2,1,2)
         self.setup_enable.clicked.connect(lambda:self.command('setup_enable'))
         self.reference_button.clicked.connect(lambda:self.command('reference',at_rest=self.at_rest.isChecked()))
-        self.jog_step=self.number(.5,.05,1000.,2);self.jog_speed=self.number(.5,.05,20.,2)
+        self.jog_step=self.number(.5,.05,1000.,2);self.jog_speed=self.number(.5,.05,MAX_SPEED,2)
         cable.addWidget(QLabel('Jog step [mm]'),1,0);cable.addWidget(self.jog_step,1,1)
         cable.addWidget(QLabel('Jog speed [mm/s]'),1,2);cable.addWidget(self.jog_speed,1,3)
         self.jog_buttons=[];self.axis_buttons=self.length_buttons;self.axis_targets=self.length_targets
@@ -900,7 +903,7 @@ class Window(QMainWindow):
         for box,value in zip(self.length_targets,p['rest_lengths_mm']):box.setValue(value)
         for box in [self.speed,self.jog_speed,*self.length_speeds]:box.setMaximum(p['max_speed_mm_s'])
         self.motion_summary.setText(f"GUI references: {p['rest_lengths_mm'][0]:.3f} / {p['rest_lengths_mm'][1]:.3f} mm. "
-            f"Speed ≤ {p['max_speed_mm_s']:g} mm/s; setup jog travel ±{p['setup_travel_mm']:g} mm. Sent to WSL at Connect.")
+            f"Speed ≤ {p['max_speed_mm_s']:g} mm/s; setup jog travel ±{p['setup_travel_mm']:g} mm. Sent to the Pi at Connect.")
         self.show_targets()
 
     def edit_motion_settings(self):
