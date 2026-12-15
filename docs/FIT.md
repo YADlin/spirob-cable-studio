@@ -1,8 +1,8 @@
-# spirob_identify: live-to-sim identification (CMA-ES)
+# Fitting the model to the rig: `spirob-fit` (CMA-ES)
 
 Fits the SpiRob MuJoCo XML to **recorded Lab campaigns**: the measured cable lengths are
 replayed in batched MuJoCo-Warp rollouts on the PC GPU, and CMA-ES (the Lab's own
-`lab/cmaes.py`, batched), followed by a least-squares polish, adjusts the XML parameters
+`src/spirob/analysis/cmaes.py`, batched), followed by a least-squares polish, adjusts the XML parameters
 until the simulated landmarks match the measured ones. The fitted XML is scored on
 **held-out campaigns**.
 
@@ -13,17 +13,16 @@ scripted, previewed, approved Lab campaigns, within the Octa limits.
 ## Setup
 
 ```bash
-cd lab/identify
-uv sync
+uv sync --all-extras      # once, from the repository root
 ```
 
 Same physics versions as spirob-mjlab (mujoco 3.8.1, mujoco-warp 3.8.1, warp 1.14.0), so
-the fitted XML behaves the same in the RL environment. The Lab itself keeps mujoco 3.3.7.
+the fitted XML behaves the same in the RL environment. The Lab uses the same MuJoCo.
 
 ## Joints without markers: the black centre strip
 
 The 1 Dec 2026 print has a continuous black TPU strip down the middle of the white PLA
-elements. `lab/centreline.py` follows it and places each joint at its fixed arc length (the
+elements. `src/spirob/vision/centreline.py` follows it and places each joint at its fixed arc length (the
 strip does not stretch: 233–236 mm measured against 235 mm in the model). On the 16 held
 poses of 1 Dec 2026 it lands a median 1.2 px (0.8 mm) from the hand-placed joints, tip
 included. The Lab uses it for held poses (**Measure centre line**) and recorded moves.
@@ -31,7 +30,7 @@ included. The Lab uses it for held poses (**Measure centre line**) and recorded 
 ## Safe motion and the plans (from MuJoCo)
 
 ```bash
-uv run python -m spirob_identify motion-plan --profile-from <campaign>/joint_fit.json --out ../plans/<date>
+uv run spirob-fit motion-plan --profile-from <campaign>/joint_fit.json --out plans/<date>
 ```
 
 One cable is shortened slowly in simulation with the other slack. The safe travel is where a
@@ -50,8 +49,8 @@ validation/fit RMSE ≤ 1.3 (`fit.AGREEMENT`). Every fit report ends with GOOD o
 
 ## Before a camera-based fit: 720p calibration (on the rig, no motion)
 
-Guided photos: `lab/calibration_capture.py` (camera only). Board:
-`lab/calibration/checkerboard_9x6_25mm_A4.pdf`, printed at 100 %, glued flat on card.
+Guided photos: `uv run python -m spirob.vision.calibration_capture --out <folder>` (camera only). Board:
+`rig/calibration/checkerboard_9x6_25mm_A4.pdf`, printed at 100 %, glued flat on card.
 
 1. **20 board photos at any height** (hand-held, above the actuators is fine): lens model.
 2. **1–3 photos of the board lying flat on the breadboard**, any free area: where the camera
@@ -70,9 +69,9 @@ Guided photos: `lab/calibration_capture.py` (camera only). Board:
    interior, so their spacing reads 2–5 % short depending on position.
 
 ```bash
-uv run python -m spirob_identify calibrate --board-images photos/board_*.jpg --pattern 9x6 --square-mm 25 \
+uv run spirob-fit calibrate --board-images photos/board_*.jpg --pattern 9x6 --square-mm 25 \
     --table-images photos/table_*.jpg --board-thickness-mm 1.5 --strip-height-mm 94,86 \
-    --camera-height-mm 515 --rest-image photos/rest.jpg --out ../calibration/camera_720p.json
+    --camera-height-mm 515 --rest-image photos/rest.jpg --out rig/calibration/camera_720p.json
 ```
 
 It prints the lens error (px), the camera height above the breadboard (compare with your tape
@@ -87,7 +86,7 @@ Tick **Record moves** in the campaign window before **Start approved campaign**.
 frame and encoder sample of each move is kept beside its held pose
 (`poses/NNNN/transient/`; ≤ 32 MiB per move, 1 GiB per campaign; the slow return is not
 recorded; a failed recording never stops the campaign). Afterwards, **Measure recorded
-moves** (or `python campaign_transients.py <campaign>`) measures the marker dots on every
+moves** (or `uv run python -m spirob.campaign.transients <campaign>`) measures the marker dots on every
 frame and writes `poses/NNNN/transient.json`, which `fit` reads automatically.
 
 Camera frames reach the PC at the Lab's `poll_hz` (15 Hz), not the camera's full rate.
@@ -96,24 +95,24 @@ Camera frames reach the PC at the Lab's `poll_hz` (15 Hz), not the camera's full
 
 ```bash
 # What a fit would use (read-only): poses, landmark points, camera map, noise, warnings
-uv run python -m spirob_identify check ../logs/runs/<session>/campaigns/<campaign>
+uv run spirob-fit check ~/SpiRob_Data/runs/<session>/campaigns/<campaign>
 
 # Fit on C1, validate on C2 (split by campaign), stage A = held poses
-uv run python -m spirob_identify fit --fit <C1> --validate <C2> \
-    --camera-calibration ../calibration/camera_720p.json --out results/<name> --version 0.2
+uv run spirob-fit fit --fit <C1> --validate <C2> \
+    --camera-calibration rig/calibration/camera_720p.json --out ~/SpiRob_Data/fits/<name> --version 0.2
 
 # Then damping from moves, with the stage A result held fixed (fit in this order)
-uv run python -m spirob_identify fit --fit <C1> --validate <C2> --stage B \
-    --fixed-from results/<name>/fit_report.json --camera-calibration ... --out results/<name>_B --version 0.2
+uv run spirob-fit fit --fit <C1> --validate <C2> --stage B \
+    --fixed-from ~/SpiRob_Data/fits/<name>/fit_report.json --camera-calibration ... --out ~/SpiRob_Data/fits/<name>_B --version 0.2
 
 # Pipeline check on synthetic campaigns from a known parameter vector
-uv run python -m spirob_identify synth-test --out results/synth_A --stage A
-uv run python -m spirob_identify synth-test --out results/synth_AB --stage AB --sequential
+uv run spirob-fit synth-test --out ~/SpiRob_Data/fits/synth_A --stage A
+uv run spirob-fit synth-test --out ~/SpiRob_Data/fits/synth_AB --stage AB --sequential
 
 # 2 ms fitting step against the XML's 0.1 ms
-uv run python -m spirob_identify timestep-check
+uv run spirob-fit timestep-check
 
-uv run pytest -q
+uv run pytest -q tests/identify
 ```
 
 `fit` refuses campaigns whose camera map is the Lab's uncalibrated similarity map unless

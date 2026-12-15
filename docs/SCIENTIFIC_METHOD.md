@@ -124,8 +124,8 @@ interval or an automatic multi-pose refit. It selects the lowest sampled value; 
 
 ## Timing and damping
 
-Camera timestamps are host read-call times. The system estimates the WSL-to-Windows
-clock offset and brackets each image with motor samples; exposure latency, USB
+Camera timestamps are host read-call times. The system estimates the clock offset between
+the camera and motor processes and brackets each image with motor samples; exposure latency, USB
 buffering and long-session clock drift remain imperfectly known. Displaying an
 image and its prediction together does not remove that acquisition uncertainty.
 
@@ -166,4 +166,4 @@ weight. Compare consistent landmark sets and account for mean cable length,
 direction/history and marking uncertainty before interpreting effective fitted
 k₂ as intrinsic stiffness. The estimator does not infer damping, validate a
 constitutive law or declare a fit acceptable from an arbitrary threshold.
-UPDATE_0_8_0.md documents acquisition, deflection fields and reproducibility.
+The Lab 0.8.0 release notes in CHANGELOG.md document acquisition, deflection fields and reproducibility.

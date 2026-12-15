@@ -5,6 +5,12 @@ The purpose is to understand this sentence:
 > I command cable lengths; MuJoCo receives the encoder-derived cable changes;
 > I compare its predicted backbone with the physical backbone in the camera.
 
+File names below are short names. Since the 2026-12 reorganisation they live under `src/spirob/`:
+`actuation.py`, `connection.py`, `motion_limits.py`, `run_storage.py` → `pi/`;
+`analysis.py` → `analysis/comparator.py`; `manual_analysis.py` → `analysis/manual.py`;
+`landmarks.py`, `joint_tracking.py`, `live_vision.py` → `vision/`;
+`main.py` → `ui/app.py`; `interface.py` and the dialogs → `ui/`; `pose_capture.py` → `campaign/`.
+
 There are three experiment responsibilities, rather than three enormous files.
 Window drawing and the existing device/scientific calculations have their own
 named files. No framework, plugin registry or automatic fitting runs in the background.
@@ -50,7 +56,7 @@ feedback determines when both axes are holding. Hold and Disconnect have priorit
 Read the `try` block, then the `finally` block before reading its helper functions.
 
 1. Create a uniquely named session and record clock correspondence.
-2. Start the Windows camera; check that camera and WSL share the session directory.
+2. Start the camera service on the Pi; check that camera and coordinator share the session directory.
 3. Connect the existing motor worker with torque disabled.
 4. Repeatedly read feedback, check the connection, and dispatch user commands.
 5. On exit, stop the worker, disable both drives, and record acknowledgements.
@@ -107,17 +113,16 @@ find an equilibrium for each, and plot their errors. It selects the lowest sampl
 
 ## 5. Finally read the connections
 
-`connection.WorkstationSession.connect()` starts the Windows camera service through
-SSH and then starts `actuation.py` inside WSL using its existing Python environment.
+`connection.WorkstationSession.connect()` starts the camera service on the Pi through
+SSH and then starts `spirob.pi.actuation` there, in the Pi's deployed environment.
 Commands are small JSON lines through SSH stdin; status messages return on stdout.
 There is no public motor-control web endpoint.
 
-`connection.CameraTunnel` is the existing WSL-to-Windows camera route, using the
-fixed ssh-agent socket. The key stays encrypted on disk. `setup.py unlock` loads
-it for up to eight hours; WSL shutdown or key expiry requires another unlock.
+The camera service listens on the Pi's loopback only; the coordinator reaches it locally and the
+workstation through the same SSH connection.
 
 A timer in the window calls `touch()`. The connection thread sends heartbeats
-only while that timer remains responsive. The laptop closes the session if those
+only while that timer remains responsive. The Pi closes the session if those
 heartbeats stop for three seconds. The existing motor worker also retains its
 own watchdog. These are software guards, not hard real-time guarantees.
 
@@ -155,7 +160,7 @@ register transactions. Both remain inspectable when you need those details.
 
 ## Camera setup, rigid joints and frozen pose exports in 0.6.0
 
-`CameraSetupSession` launches only the Windows service. Authenticated preview routes start a temporary, memory-buffered capture; a GUI lease releases the camera if the workstation disappears. Connect closes this capture before creating a motor run. `Comparator.compare_setup()` projects the XML reference pose and deliberately returns no encoder data, J or sweep.
+`CameraSetupSession` launches only the camera service. Authenticated preview routes start a temporary, memory-buffered capture; a GUI lease releases the camera if the workstation disappears. Connect closes this capture before creating a motor run. `Comparator.compare_setup()` projects the XML reference pose and deliberately returns no encoder data, J or sweep.
 
 The legacy `landmarks.placement_profile(..., rigid=True)` and `rigid_points()` retain compatibility with old saved profiles. Since 0.6.1, the inspector uses `joint_tracking.manual_profile()` instead: exact frozen coordinates define a new polyline and adjacent chord lengths, independently of the automatic curve. `ManualJointTracker` uses forward/backward optical flow, image patch consistency and a fixed-length fit on subsequent frames. It has no model-pose or stiffness input. Small saved image patches permit bounded, correlation-checked reacquisition when a camera session restarts; missing or ambiguous evidence pauses J and requires a fresh capture. The image constraints assume planar motion and a fixed camera.
 

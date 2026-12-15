@@ -26,5 +26,3 @@ MUJOCO_LOG.TXT
 *.zip
 !/demo/*.zip
 
-# Leftovers of the old lab/ folder that may still sit in a working copy
-/lab/
