@@ -16,8 +16,8 @@ from analysis import Comparator,inputs_at
 from interface import Window,QApplication,recorded_packet
 from spirob_analysis.fitting import predict
 
-cfg=json.loads(Path('config.json').read_text());cfg['model']='model/spirob_robot.xml'
-fit=json.loads(Path('calibration/pilot_fit.json').read_text());engine=Comparator(cfg,fit)
+cfg=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');cfg['model']='../rig/model/v1_20261013/spirob_robot.xml'
+fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text());engine=Comparator(cfg,fit)
 def row(mode='Difference',x=0,y=220):return dict(mode=mode,x=x,y=y,s1=1,s2=1,steps=1,label='test')
 def recorded(step):
     packet=recorded_packet(cfg,step)
@@ -80,8 +80,8 @@ with tempfile.TemporaryDirectory() as td:
         while d.busy and time.monotonic()<end:app.processEvents();time.sleep(.02)
     overlays=sorted(store.root.glob('surface_overlay_pose_*.png'));assert len(overlays)==3,d.status.text()
     scaled=fit_surface(store,.5,2.,3,.9,1.,3,pixels_per_m=4000.)
-    lab=fit_surface(store,.5,2.,3,.9,1.,3,model_path='model/spirob_robot.xml')
-    assert lab['model_source']=='external' and lab['model_xml'].endswith('model/spirob_robot.xml')
+    lab=fit_surface(store,.5,2.,3,.9,1.,3,model_path='../rig/model/v1_20261013/spirob_robot.xml')
+    assert lab['model_source']=='external' and lab['model_xml'].endswith('v1_20261013/spirob_robot.xml')
     try:fit_surface(store,.5,2.,3,.9,1.,3,model_path='model/does_not_exist.xml')
     except (ValueError,OSError):pass
     else:raise AssertionError('Missing model accepted')

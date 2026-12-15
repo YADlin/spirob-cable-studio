@@ -1,6 +1,6 @@
 {
-  "model": "model/spirob_robot.xml",
-  "camera_calibration": "calibration/camera_720p.json",
+  "model": "../rig/model/v2_print_20261201/spirob_robot.xml",
+  "camera_calibration": "../rig/calibration/camera_720p.json",
   "centreline": {"start_px": [673.5, 164.3]},
   "model_check": {"plane_height_m": 0.09, "height_tolerance_m": 0.005, "flatness_tolerance_m": 0.001},
   "session": "data/quasistatic_review.zip",
@@ -215,7 +215,7 @@
     "settle_motion_px": 2.0,
     "dynamic_warmup_s": 1.0
   },
-  "fit": "calibration/new_model_initial.json",
+  "fit": "../rig/calibration/new_model_initial.json",
   "motion_profile": {
     "rest_lengths_mm": [
       227.35331441047117,

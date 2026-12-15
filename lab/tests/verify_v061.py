@@ -23,8 +23,8 @@ from point_inspector import PointInspector
 from spirob_analysis.measurement import measure
 from PySide6.QtWidgets import QMessageBox
 
-config = json.loads(Path('config.json').read_text())
-fit = json.loads(Path('calibration/pilot_fit.json').read_text())
+config = dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml')
+fit = json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 for name in ('model', 'session'): config[name] = str(ROOT/config[name])
 out = Path('/tmp/spirob-v061-verification'); out.mkdir(exist_ok=True)
 names = ['j_018', 'j_019', 'j_020', 'j_021', 'tip']

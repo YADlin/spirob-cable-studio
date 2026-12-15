@@ -23,7 +23,7 @@ from analysis import Comparator
 from PySide6.QtGui import QImage
 
 app=QApplication([])
-config=json.loads(Path('config.json').read_text());fit=json.loads(Path('calibration/pilot_fit.json').read_text())
+config=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 out=Path('/tmp/spirob-v071-verification');out.mkdir(exist_ok=True)
 
 def until(predicate,seconds=8):

@@ -23,7 +23,7 @@ from run_storage import (write_json, decide_remote, pending_remote, finish_revie
                          review_entries, endpoint, shutdown_confirmed)
 from spirob_analysis.measurement import measure
 
-config=json.loads(Path('config.json').read_text());fit=json.loads(Path('calibration/pilot_fit.json').read_text())
+config=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 recorded=recorded_packet(config,1)
 _,observed=measure(base64.b64decode(recorded['image_b64']),config)
 

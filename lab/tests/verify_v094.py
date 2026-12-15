@@ -18,9 +18,9 @@ from interface import Window,QApplication,recorded_packet
 from spirob_analysis.fitting import predict
 from spirob_analysis.model import SpiRobModel
 
-XML='model/spirob_robot.xml'
-cfg=json.loads(Path('config.json').read_text());cfg['model']=XML
-fit=json.loads(Path('calibration/new_model_initial.json').read_text());engine=Comparator(cfg,fit)
+XML='../rig/model/v1_20261013/spirob_robot.xml'
+cfg=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');cfg['model']=XML
+fit=json.loads(Path('../rig/calibration/new_model_initial.json').read_text());engine=Comparator(cfg,fit)
 def row(x=0):return dict(mode='Difference',x=x,y=227.353,s1=1,s2=1,steps=1,label='syn')
 def recorded(step):
     return dict(packet=recorded_packet(cfg,step),parameters=copy.deepcopy(engine.p),d2=engine.d2,setup=engine.setup(),

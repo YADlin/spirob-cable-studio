@@ -15,7 +15,7 @@ if str(LAB) not in sys.path:
 from campaign_storage import CampaignStore  # noqa: E402
 from cmaes import minimize as cma_minimize  # noqa: E402
 
-DEFAULT_XML = LAB / 'model' / 'spirob_robot.xml'
+DEFAULT_XML = LAB.parent / 'rig' / 'model' / 'v2_print_20261201' / 'spirob_robot.xml'
 
 
 def git_state():

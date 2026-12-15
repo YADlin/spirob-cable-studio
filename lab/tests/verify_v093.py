@@ -12,7 +12,7 @@ from PIL import Image
 from spirob_analysis.model import SpiRobModel
 from dot_tracking import measure_dots,expected_spacing_px,link_ids_for,DotTracker,detect_dots
 
-XML='model/spirob_robot.xml'
+XML='../rig/model/v1_20261013/spirob_robot.xml'
 
 
 def render(model,D,ppm=4178.,T=(1040.,100.),rot=0.,seed=0,drop=()):
@@ -68,8 +68,8 @@ from campaign_storage import CampaignStore
 from campaign_analysis import fit_campaign
 from campaign_dots import measure_campaign_dots
 from interface import Window,QApplication,recorded_packet
-cfg=json.loads(Path('config.json').read_text());cfg['model']=XML
-fit=json.loads(Path('calibration/new_model_initial.json').read_text());engine=Comparator(cfg,fit)
+cfg=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');cfg['model']=XML
+fit=json.loads(Path('../rig/calibration/new_model_initial.json').read_text());engine=Comparator(cfg,fit)
 def row(x=0):return dict(mode='Difference',x=x,y=227.353,s1=1,s2=1,steps=1,label='dots')
 def recorded(step,D):
     packet=recorded_packet(cfg,step);img,_=render(M,D,seed=step)

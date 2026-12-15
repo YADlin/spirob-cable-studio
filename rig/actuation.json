@@ -1,0 +1,26 @@
+{
+  "kind": "spirob_actuation",
+  "version": 1,
+  "about": "The motor drives: one RMCS-2303 per cable on a shared RS-485 (Modbus RTU) link. Copied to the Pi by `spirob-pi deploy`.",
+  "active_axes": 2,
+  "axes": [
+    {
+      "cable": 1,
+      "port": "/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0",
+      "device_id": 5,
+      "payout_sign": -1,
+      "speed_mm_s": 0.5,
+      "jog_speed_mm_s": null,
+      "acceleration_raw": 1000
+    },
+    {
+      "cable": 2,
+      "port": "/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0",
+      "device_id": 7,
+      "payout_sign": 1,
+      "speed_mm_s": 0.5,
+      "jog_speed_mm_s": null,
+      "acceleration_raw": 1000
+    }
+  ]
+}

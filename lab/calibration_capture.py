@@ -224,7 +224,7 @@ class CaptureGuide:
                 f'--board-images {boards} --pattern {PATTERN[0]}x{PATTERN[1]} --square-mm 25 '
                 f'--table-images {tables} --board-thickness-mm <card thickness> --strip-height-mm 94,86 '
                 f'--camera-height-mm 515 --rest-image {out / "rest.jpg"} '
-                f'--out {lab / "calibration" / "camera_720p.json"}')
+                f'--out {lab.parent / "rig" / "calibration" / "camera_720p.json"}')
 
 
 def main():

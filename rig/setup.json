@@ -1,0 +1,94 @@
+{
+  "kind": "spirob_setup",
+  "version": 1,
+  "about": "Where the robot and the camera are, which model describes the robot, and the cable rest lengths and limits. Paths are relative to this folder.",
+  "robot": {
+    "model": "model/v2_print_20261201/spirob_robot.xml",
+    "table": {
+      "plane_height_m": 0.09,
+      "height_tolerance_m": 0.005,
+      "flatness_tolerance_m": 0.001
+    }
+  },
+  "camera": {
+    "calibration": "calibration/camera_720p.json",
+    "centreline_start_px": [
+      673.5,
+      164.3
+    ],
+    "roi_polygon_px": [
+      [
+        800,
+        45
+      ],
+      [
+        965,
+        45
+      ],
+      [
+        965,
+        110
+      ],
+      [
+        1500,
+        110
+      ],
+      [
+        1500,
+        1000
+      ],
+      [
+        350,
+        1000
+      ],
+      [
+        350,
+        110
+      ],
+      [
+        800,
+        110
+      ]
+    ],
+    "root_seed_px": [
+      878,
+      50
+    ],
+    "image_to_model": {
+      "mapping": [
+        1,
+        0
+      ],
+      "signs": [
+        1,
+        1
+      ],
+      "profile": null,
+      "translation_x_px": 674.0877623866126,
+      "translation_y_px": 183.02799871294755,
+      "rotation_rad": -0.0003316125578789226,
+      "pixels_per_m": 1600.0
+    },
+    "lab_fit": "calibration/new_model_initial.json"
+  },
+  "motion": {
+    "rest_lengths_mm": [
+      227.35331441047117,
+      227.3533144104711
+    ],
+    "absolute_bounds_mm": [
+      [
+        150.0,
+        300.0
+      ],
+      [
+        150.0,
+        300.0
+      ]
+    ],
+    "max_speed_mm_s": 20.0,
+    "setup_travel_mm": 150.0,
+    "difference_mm": 150.0,
+    "travel_mm": 77.35331441047117
+  }
+}

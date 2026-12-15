@@ -35,7 +35,7 @@ from spirob_live.capture import LiveCameraService
 from spirob_live.server import add_observer
 from spirob_experiment.camera import SyntheticCamera,serve
 
-config=json.loads(Path('config.json').read_text());fit=json.loads(Path('calibration/pilot_fit.json').read_text())
+config=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 for name in ('model','session'):config[name]=str(ROOT/config[name])
 out=Path('/tmp/spirob-v060-verification');out.mkdir(exist_ok=True)
 # A bent polyline with genuinely rigid links. Unlike fixed arc distances, chord

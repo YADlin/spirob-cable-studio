@@ -13,8 +13,8 @@ import numpy as np
 from spirob_analysis.model import SpiRobModel
 from spirob_analysis.fitting import predict
 
-config = json.loads(Path('config.json').read_text())
-fit = json.loads(Path('calibration/pilot_fit.json').read_text())
+config = dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml')
+fit = json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 observations = json.loads(Path('results/observations.json').read_text())['observations']
 model = SpiRobModel(config['model'])
 parameters = dict(fit['candidate']['parameters'])

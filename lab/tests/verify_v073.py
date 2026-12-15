@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QMessageBox
 from matplotlib.backend_bases import MouseEvent
 from matplotlib.figure import Figure
 
-config=json.loads(Path('config.json').read_text());fit=json.loads(Path('calibration/pilot_fit.json').read_text())
+config=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 model=SpiRobModel(config['model']);old=model.original_k.copy();d=model.original_d.copy()
 model.set_stiffness_profile();model.scale(model.k2,model.d2)
 assert np.array_equal(model.k_weights,old[1:]/model.k2)

@@ -21,7 +21,7 @@ moved=correspondences(observed,layout,tip_offset_px=10,arc_scale=1.1,manual={'j_
 assert moved[0]['source']=='manual' and moved[0]['physical_px']==[30,40]
 assert np.allclose(moved[1]['physical_px'],[180,0]) and not moved[1]['included']
 assert correspondences(observed,layout,'centres')[1]['physical_px']==[250.,0.]
-config=json.loads(Path('config.json').read_text());fit=json.loads(Path('calibration/pilot_fit.json').read_text())
+config=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
 app=QApplication([]);window=Window(config,fit,None,True);window.show()
 def until(predicate,seconds=10):
     deadline=time.monotonic()+seconds

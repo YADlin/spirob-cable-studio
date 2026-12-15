@@ -14,7 +14,7 @@ from joint_editor import write_joint_values
 from spirob_analysis.model import SpiRobModel
 from spirob_analysis.fitting import predict
 
-XML=Path('model/spirob_robot.xml')
+XML=Path('../rig/model/v1_20261013/spirob_robot.xml')
 names=[f'j_{i:03d}' for i in range(2,22)]
 k=np.r_[np.linspace(.2,.05,12),np.linspace(.06,.12,8)]          # U-shaped, not exponential
 d=np.r_[.004,np.full(19,.002)]
@@ -25,8 +25,8 @@ try:
     assert np.allclose(m.jnt_stiffness[1:],k) and np.allclose(m.dof_damping[1:],d) and m.jnt_stiffness[0]==100
     assert XML.read_text().count('<joint')==custom.read_text().count('<joint')
     model=SpiRobModel(custom);assert not model.xml_exponential
-    cfg=json.loads(Path('config.json').read_text());cfg['model']=str(custom);cfg.pop('comparison_setup',None)
-    fit=json.loads(Path('calibration/new_model_initial.json').read_text())
+    cfg=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');cfg['model']=str(custom);cfg.pop('comparison_setup',None)
+    fit=json.loads(Path('../rig/calibration/new_model_initial.json').read_text())
     e=Comparator(cfg,fit)
     assert e.p['stiffness_profile']=='xml' and np.allclose(e.model.m.jnt_stiffness[1:],k) and np.allclose(e.model.m.dof_damping[1:],d)
     e.set_parameters(2*k[0],2*d[0])                               # scaling keeps the per-joint shape

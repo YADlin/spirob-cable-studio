@@ -291,8 +291,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--motor-source'); parser.add_argument('--capture-source')
     args=parser.parse_args()
-    config=json.loads(Path('config.json').read_text());config['model']='model/spirob_robot.xml';config.pop('comparison_setup',None)
-    fit=json.loads(Path('calibration/pilot_fit.json').read_text())
+    config=dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml');config['model']='../rig/model/v1_20261013/spirob_robot.xml';config.pop('comparison_setup',None)
+    fit=json.loads(Path('../rig/calibration/pilot_fit.json').read_text())
     result={'science':science_checks(config,fit), 'dynamics':dynamic_checks(config,fit)}
     if args.motor_source and args.capture_source:
         result['demo_driver']=driver_checks(args.motor_source,args.capture_source)

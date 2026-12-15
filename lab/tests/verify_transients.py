@@ -21,10 +21,10 @@ from centreline import START_TO_J002_MM
 from interface import QApplication, recorded_packet
 from spirob_analysis.model import SpiRobModel
 
-XML = 'model/spirob_robot.xml'
-cfg = json.loads(Path('config.json').read_text()); cfg['model'] = XML
+XML = '../rig/model/v1_20261013/spirob_robot.xml'
+cfg = dict(json.loads(Path('config.json').read_text()),model='../rig/model/v1_20261013/spirob_robot.xml'); cfg['model'] = XML
 cfg.pop('camera_calibration', None)            # synthetic camera: the rig's real calibration does not apply
-fit = json.loads(Path('calibration/new_model_initial.json').read_text())
+fit = json.loads(Path('../rig/calibration/new_model_initial.json').read_text())
 engine = Comparator(cfg, fit)
 PPM = engine.p['pixels_per_m']
 T0 = np.array([120., 540.])
