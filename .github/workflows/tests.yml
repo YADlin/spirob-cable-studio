@@ -1,4 +1,4 @@
-name: Simulator and protocol tests
+name: Tests
 on:
   push:
   pull_request:
@@ -7,20 +7,26 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     env:
       QT_QPA_PLATFORM: offscreen
+      MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-          cache: pip
       - name: Install Qt runtime libraries
+        # apt mirrors occasionally drop a connection; retry instead of failing the run.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libopengl0 libxkbcommon0
-      - name: Install pinned Python dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Run tests without motor hardware
-        run: python -m unittest discover -s tests -v
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libegl1 libopengl0 libxkbcommon0 libgl1 && exit 0
+            echo "apt attempt $attempt failed; retrying"; sleep 15
+          done
+          exit 1
+      - name: Install uv and the locked environment (all extras)
+        run: |
+          python -m pip install uv==0.12.5
+          uv sync --locked --all-extras
+      - name: Run all tests (no motors, camera or GPU)
+        run: uv run --locked pytest -q -rxXs tests
