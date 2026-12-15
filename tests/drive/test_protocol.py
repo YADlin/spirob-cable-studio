@@ -129,3 +129,144 @@ class ProtocolTests(unittest.TestCase):
             self.d.enable()
         self.d.client.read_holding_registers.assert_not_called()
         self.d.client.write_register.assert_not_called()
+
+
+class ReadRetryTests(unittest.TestCase):
+    """A garbled reply is read again (reads have no side effect); other failures are not."""
+    def setUp(self):
+        self.d = SerialDrive.__new__(SerialDrive)
+        self.d.settings, self.d.journal = CFG, Mock()
+        self.d.client = Mock(connected=True)
+        self.d.client.last_io = {'rx_bytes': 0}     # as BoundedSerialClient keeps it
+        self.ok = Mock(registers=[1234]); self.ok.isError.return_value = False
+
+    def test_garbled_reply_is_read_again_and_logged(self):
+        # 8 Dec 2026: "read 22: invalid literal for int() with base 16: b'0\xff'" ended a campaign.
+        self.d.client.read_holding_registers.side_effect = [ValueError("invalid literal for int() with base 16: b'0\\xff'"), self.ok]
+        self.assertEqual(self.d.read(22), 1234)
+        self.assertEqual(self.d.client.read_holding_registers.call_count, 2)
+        self.assertEqual(self.d.journal.event.call_args.args[0], 'read_retry')
+
+    def test_wrong_length_reply_is_read_again(self):
+        bad = Mock(registers=[]); bad.isError.return_value = False
+        self.d.client.read_holding_registers.side_effect = [bad, self.ok]
+        self.assertEqual(self.d.read(20), 1234)
+
+    def test_three_garbled_replies_fault(self):
+        self.d.client.read_holding_registers.side_effect = ValueError('garbage')
+        with self.assertRaises(DriveFault):
+            self.d.read(22)
+        self.assertEqual(self.d.client.read_holding_registers.call_count, 3)
+
+    def test_timeout_and_exception_reply_are_not_retried(self):
+        from spirob.drive.transport import SerialDeadlineError
+        self.d.client.read_holding_registers.side_effect = SerialDeadlineError('no reply')
+        with self.assertRaises(DriveFault):
+            self.d.read(22)
+        self.assertEqual(self.d.client.read_holding_registers.call_count, 1)
+        refused = Mock(registers=[]); refused.isError.return_value = True
+        self.d.client.read_holding_registers.reset_mock(side_effect=True)
+        self.d.client.read_holding_registers.return_value = refused
+        with self.assertRaises(DriveFault):
+            self.d.read(22)
+        self.assertEqual(self.d.client.read_holding_registers.call_count, 1)
+
+    def test_logging_failure_does_not_stop_the_retry(self):
+        self.d.journal.event.side_effect = OSError('disk full')
+        self.d.client.read_holding_registers.side_effect = [ValueError('garbage'), self.ok]
+        self.assertEqual(self.d.read(22), 1234)
+
+    def test_partial_reply_at_the_deadline_is_read_again(self):
+        # A damaged frame never parses and so ends at the deadline, but bytes did arrive.
+        from spirob.drive.transport import SerialDeadlineError
+        def garbled_then_ok(**_):
+            if self.d.client.read_holding_registers.call_count == 1:
+                self.d.client.last_io = {'rx_bytes': 5}
+                raise SerialDeadlineError('no complete valid response; RX bytes=5')
+            return self.ok
+        self.d.client.read_holding_registers.side_effect = garbled_then_ok
+        self.assertEqual(self.d.read(22), 1234)
+        self.assertEqual(self.d.client.read_holding_registers.call_count, 2)
+
+    def test_closed_port_is_not_retried(self):
+        from pymodbus.exceptions import ConnectionException
+        self.d.client.read_holding_registers.side_effect = ConnectionException('port closed')
+        with self.assertRaises(DriveFault):
+            self.d.read(22)
+        self.assertEqual(self.d.client.read_holding_registers.call_count, 1)
+
+
+class WriteRetryTests(unittest.TestCase):
+    """A damaged acknowledgement is answered by sending the SAME absolute value again.
+
+    12 Dec 2026: a damaged reply to the move command (ID 5, write 18) ended the session. Every
+    write is an absolute register value (target, speed, mode), so a resend cannot move further.
+    Silence, a closed port and a drive that refuses the command are not resent."""
+    def setUp(self):
+        self.d = SerialDrive.__new__(SerialDrive)
+        self.d.settings, self.d.journal = CFG, Mock()
+        self.d.client = Mock(connected=True)
+        self.d.client.last_io = {'rx_bytes': 0}
+        self.ack = Mock(address=18, registers=[500]); self.ack.isError.return_value = False
+
+    def events(self):
+        return [c.args[0] for c in self.d.journal.event.call_args_list]
+
+    def test_damaged_acknowledgement_resends_the_same_value(self):
+        self.d.client.write_register.side_effect = [ValueError('invalid literal: garbled'), self.ack]
+        self.d.write(18, 500)
+        calls = self.d.client.write_register.call_args_list
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0].kwargs, calls[1].kwargs)          # identical absolute value
+        self.assertEqual(calls[1].kwargs['value'], 500)
+        self.assertEqual(self.events(), ['write_requested', 'write_retry', 'write_acknowledged'])
+
+    def test_wrong_echo_resends(self):
+        wrong = Mock(address=18, registers=[499]); wrong.isError.return_value = False
+        self.d.client.write_register.side_effect = [wrong, self.ack]
+        self.d.write(18, 500)
+        self.assertEqual(self.d.client.write_register.call_count, 2)
+
+    def test_refused_command_is_not_resent(self):
+        refused = Mock(address=18, registers=[]); refused.isError.return_value = True
+        self.d.client.write_register.return_value = refused
+        with self.assertRaises(DriveFault):
+            self.d.write(18, 500)
+        self.assertEqual(self.d.client.write_register.call_count, 1)
+
+    def test_silence_is_not_resent(self):
+        from spirob.drive.transport import SerialDeadlineError
+        self.d.client.write_register.side_effect = SerialDeadlineError('RX bytes=0')
+        with self.assertRaises(DriveFault):
+            self.d.write(18, 500)
+        self.assertEqual(self.d.client.write_register.call_count, 1)
+
+    def test_closed_port_is_not_resent(self):
+        from pymodbus.exceptions import ConnectionException
+        self.d.client.write_register.side_effect = ConnectionException('port closed')
+        with self.assertRaises(DriveFault):
+            self.d.write(18, 500)
+        self.assertEqual(self.d.client.write_register.call_count, 1)
+
+    def test_three_damaged_acknowledgements_fault(self):
+        self.d.client.write_register.side_effect = ValueError('garbled')
+        with self.assertRaises(DriveFault) as raised:
+            self.d.write(18, 500)
+        self.assertEqual(self.d.client.write_register.call_count, 3)
+        self.assertIn('attempt 3', str(raised.exception))
+
+    def test_port_lost_between_attempts_stops_resending(self):
+        def garbled_then_closed(**_):
+            self.d.client.connected = False
+            raise ValueError('garbled')
+        self.d.client.write_register.side_effect = garbled_then_closed
+        with self.assertRaises(DriveFault):
+            self.d.write(18, 500)
+        self.assertEqual(self.d.client.write_register.call_count, 1)
+
+    def test_emergency_disable_resends_even_if_logging_fails(self):
+        self.d.journal.event.side_effect = OSError('disk full')
+        ack = Mock(address=2, registers=[0x0700]); ack.isError.return_value = False
+        self.d.client.write_register.side_effect = [ValueError('garbled'), ack]
+        self.d.write(2, 0x0700, emergency=True)
+        self.assertEqual(self.d.client.write_register.call_count, 2)

@@ -7,12 +7,32 @@ import time
 from .model import COUNTS_PER_REV, MAX_MOTOR_RPM, Rejected, signed_count
 
 CONTROL, ACCEL, SPEED = 2, 12, 14
+# A garbled reply (8 Dec 2026, ID 5: b'0\xff' inside a register-22 reply) used to end the whole
+# session, and so did a damaged reply to the move command (12 Dec 2026, ID 5, write 18). Reads have
+# no side effect and every write is an absolute value, so both are sent again after a damaged reply.
+# Silence, a closed port and exception replies from the drive are not retried.
+READ_RETRIES = 2
+WRITE_RETRIES = 2
 DISABLE, HOLD = 0x0700, 0x0701
 POSITION_DISABLED, POSITION_ENABLED = 0x0200, 0x0201
 
 
 class DriveFault(RuntimeError):
     pass
+
+
+def _garbled(exc, client=None):
+    """A reply that arrived but could not be parsed (corrupt bytes), as opposed to silence
+    or a closed port, which are not retried."""
+    from pymodbus.exceptions import ConnectionException, ModbusIOException
+    if isinstance(exc, ConnectionException):
+        return False
+    if type(exc).__name__ == 'SerialDeadlineError':
+        # A damaged frame never parses, so it also ends at the deadline; bytes did arrive.
+        # BoundedSerialClient.last_io records them; anything without that record is silence.
+        io = getattr(client, 'last_io', None)
+        return isinstance(io, dict) and io.get('rx_bytes', 0) > 0
+    return isinstance(exc, (ValueError, IndexError, KeyError, UnicodeDecodeError, ModbusIOException))
 
 
 def validate_rpm(rpm):
@@ -41,35 +61,70 @@ class SerialDrive:
             self.client.close()
 
     def read(self, address):
-        # Prevent PyModbus silently reopening after a known disconnect.
-        if not self.client.connected:
-            raise DriveFault("Serial port disconnected")
-        try:
-            r = self.client.read_holding_registers(address=address, count=1,
-                                                 device_id=self.settings.device_id)
-        except Exception as exc:
-            raise DriveFault(f"ID {self.settings.device_id} on {self.settings.port}, read {address}: {exc}") from exc
-        if r is None or r.isError() or len(r.registers) != 1:
+        for attempt in range(READ_RETRIES + 1):
+            # Prevent PyModbus silently reopening after a known disconnect.
+            if not self.client.connected:
+                raise DriveFault("Serial port disconnected")
+            try:
+                r = self.client.read_holding_registers(address=address, count=1,
+                                                     device_id=self.settings.device_id)
+            except Exception as exc:
+                if attempt < READ_RETRIES and _garbled(exc, self.client):
+                    self._note_retry(address, attempt, exc)
+                    continue
+                raise DriveFault(f"ID {self.settings.device_id} on {self.settings.port}, read {address}"
+                                 f"{f' (attempt {attempt + 1})' if attempt else ''}: {exc}") from exc
+            if r is not None and not r.isError() and len(r.registers) == 1:
+                return r.registers[0]
+            if r is not None and r.isError():      # the drive answered with an exception: not transient
+                raise DriveFault(f"ID {self.settings.device_id}: invalid read at {address}: {r}")
+            if attempt < READ_RETRIES:              # empty or wrong-length reply: read again
+                self._note_retry(address, attempt, f'malformed reply {r}')
+                continue
             raise DriveFault(f"ID {self.settings.device_id}: invalid read at {address}: {r}")
-        return r.registers[0]
+
+    def _note_retry(self, address, attempt, error):
+        try:
+            self.journal.event("read_retry", address=address, attempt=attempt + 1, error=str(error)[:200])
+        except Exception:
+            pass                                   # logging must never stop feedback
 
     def write(self, address, value, emergency=False):
         if not self.client.connected:
             raise DriveFault("Serial port disconnected; command not sent")
-        def record(event):
+        def record(event, **data):
             try:
-                self.journal.event(event, address=address, value=value)
+                self.journal.event(event, address=address, value=value, **data)
             except Exception:
                 if not emergency:
                     raise
         record("write_requested")
-        try:
-            r = self.client.write_register(address=address, value=value,
-                                          device_id=self.settings.device_id)
-        except Exception as exc:
-            raise DriveFault(f"ID {self.settings.device_id} on {self.settings.port}, write {address}: {exc}") from exc
-        if r is None or r.isError() or r.address != address or r.registers != [value]:
-            raise DriveFault(f"ID {self.settings.device_id}: write not acknowledged at {address}: {r}")
+        for attempt in range(WRITE_RETRIES + 1):
+            if not self.client.connected:
+                raise DriveFault("Serial port disconnected; command not sent")
+            r = failure = None
+            try:
+                r = self.client.write_register(address=address, value=value,
+                                              device_id=self.settings.device_id)
+            except Exception as exc:
+                failure = exc
+            if failure is None and r is not None and not r.isError() \
+                    and r.address == address and r.registers == [value]:
+                break
+            if failure is not None:
+                retry = _garbled(failure, self.client)
+            else:
+                retry = r is None or not r.isError()   # wrong echo; an exception reply is final
+            if not retry or attempt == WRITE_RETRIES:
+                again = f' (attempt {attempt + 1})' if attempt else ''
+                if failure is not None:
+                    raise DriveFault(f"ID {self.settings.device_id} on {self.settings.port}, "
+                                     f"write {address}{again}: {failure}") from failure
+                raise DriveFault(f"ID {self.settings.device_id}: write not acknowledged at {address}{again}: {r}")
+            try:                                       # logging must never stop the resend
+                record("write_retry", attempt=attempt + 1, error=str(failure or r)[:200])
+            except Exception:
+                pass
         record("write_acknowledged")
 
     def position(self):
