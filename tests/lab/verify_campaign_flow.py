@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT));os.chdir(R
 from spirob.ui.interface import QApplication,Window,recorded_packet
 from spirob.analysis.comparator import Comparator,inputs_at
 from PIL import Image
-cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text());engine=Comparator(cfg,fit)
+cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text());engine=Comparator(cfg,fit)
 app=QApplication([])
 pkt=recorded_packet(cfg,2);lengths,_=inputs_at(pkt,pkt['t_s'],cfg['live']['max_input_gap_s']);rgb=np.array(Image.open(io.BytesIO(base64.b64decode(pkt['image_b64']))).convert('RGB'))
 class Link:

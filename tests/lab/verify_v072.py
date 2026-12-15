@@ -25,7 +25,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QScrollArea
 from matplotlib.backend_bases import MouseEvent
 
-app=QApplication([]);config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+app=QApplication([]);config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 out=Path('/tmp/spirob-v072-verification');out.mkdir(exist_ok=True)
 packet=recorded_packet(config,2)
 rgb=np.asarray(Image.open(io.BytesIO(base64.b64decode(packet['image_b64']))).convert('RGB'))

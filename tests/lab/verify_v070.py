@@ -30,7 +30,7 @@ from spirob.analysis.manual import prepare_capture,complete_capture
 from spirob.sim.measurement import measure
 from PySide6.QtWidgets import QMessageBox
 
-config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 for key in ('model','session'):config[key]=str(ROOT/config[key])
 out=Path('/tmp/spirob-v070-verification');out.mkdir(exist_ok=True)
 assert independent_targets([150,290],[.05,5],[220,220])==[150,290]

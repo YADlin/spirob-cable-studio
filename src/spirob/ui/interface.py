@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from spirob.paths import LAB_LOCAL, PACKAGE, REPO, data_root
+from spirob.rig import save_setup
 from spirob.ui.appearance import apply_theme, theme_figure
 from spirob.analysis.comparator import Comparator
 from spirob.sim.model import SpiRobModel
@@ -687,13 +688,19 @@ class Window(QMainWindow):
             self.command_status.setText('Ready. Save / Discard is requested after this run ends. Earlier pending runs: Session / data → Review pending run data.')
 
     def save_preferences(self, include_setup=False):
+        # Physical values (motion profile, image-to-model alignment) belong to rig/setup.json;
+        # the rest are this machine's preferences. The demo never writes the rig inputs.
+        if not self.demo:
+            save_setup(motion_profile=self.motion_profile,
+                       comparison_setup=copy.deepcopy(self.comparison_setup) if include_setup else None)
         path=LAB_LOCAL
         preferences=json.loads(path.read_text()) if path.exists() else {}
-        preferences['motion_profile']=self.motion_profile
+        for key in ('motion_profile','comparison_setup'):preferences.pop(key,None)
+        if include_setup and not self.demo:
+            preferences['joint_profile']=copy.deepcopy(self.comparison_setup.get('profile'))
         preferences['theme']=self.theme
         preferences['analysis_mode']=self.analysis_mode
         preferences['vision_method']=self.config.get('vision_method','silhouette')
-        if include_setup:preferences['comparison_setup']=copy.deepcopy(self.comparison_setup)
         temporary=path.with_suffix('.tmp')
         temporary.write_text(json.dumps(preferences,indent=2,allow_nan=False)+'\n');temporary.replace(path)
 

@@ -24,7 +24,7 @@ from spirob.pi.run_storage import (write_json, decide_remote, pending_remote, fi
                          review_entries, endpoint, shutdown_confirmed)
 from spirob.sim.measurement import measure
 
-config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 recorded=recorded_packet(config,1)
 _,observed=measure(base64.b64decode(recorded['image_b64']),config)
 

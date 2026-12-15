@@ -16,7 +16,7 @@ from matplotlib.backend_bases import MouseEvent
 from PySide6.QtWidgets import QMessageBox
 def fail_message(parent,title,message):raise AssertionError(title+': '+message)
 QMessageBox.warning=fail_message
-cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']='rig/model/v1_20261013/spirob_robot.xml'
+cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']='rig/model/v1_20261013/spirob_robot.xml'
 fit=json.loads(Path('demo/pilot_fit.json').read_text());engine=Comparator(cfg,fit)
 def row(mode='Difference',x=0,y=220,s1=1,s2=1,steps=1):return dict(mode=mode,x=x,y=y,s1=s1,s2=s2,steps=steps,label='test')
 p=expand_plan(default_plan(),[220,220],[220,220],70);assert len(p['poses'])==74 and p['reserved_seconds']<1200

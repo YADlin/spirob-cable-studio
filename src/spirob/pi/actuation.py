@@ -445,6 +445,7 @@ def main():
     parser.add_argument('--max-seconds', type=int, choices=(600,1200,1800,2700,3600), default=600)
     parser.add_argument('--difference-limit-mm', type=float, default=70.)
     parser.add_argument('--motion-profile-b64')
+    parser.add_argument('--expect-drive-hash', help='fingerprint of the workstation rig/actuation.json + spool.json')
     args = parser.parse_args()
     full_rig = json.loads(args.rig.read_text())
     rig = remote_section(full_rig)   # the Pi; refuses the retired laptop host
@@ -452,7 +453,12 @@ def main():
     os.chdir(repo)
     from spirob.drive.config import RigSettings
     from spirob.camera.client import CameraClient
-    cfg = RigSettings.load(repo / 'config.json')
+    from spirob.rig import drive_hash
+    if not (repo / 'rig' / 'actuation.json').is_file():
+        raise RuntimeError(f'No rig/actuation.json under {repo}. Run spirob-pi deploy from the workstation.')
+    cfg = RigSettings.load(repo / 'rig')
+    pi_hash = drive_hash(repo / 'rig')
+    drive_match = args.expect_drive_hash in (None, pi_hash)
     configured_references=[a.rest_length_mm for a in cfg.selected]
     session_policy=args.difference_limit_mm
     if args.motion_profile_b64:
@@ -462,12 +468,15 @@ def main():
         cfg=replace(cfg,axes=tuple(replace(a,rest_length_mm=r,setup_travel_mm=session_policy['setup_travel_mm']) for a,r in zip(cfg.axes,session_policy['rest_lengths_mm'])))
     if args.check_only:
         cfg.validate()
-        emit(type='check', motor_repo=str(repo), reference_source='GUI session profile' if args.motion_profile_b64 else 'Pi config',
+        emit(type='check', motor_repo=str(repo), drive_hash=pi_hash, drive_hash_matches=drive_match, reference_source='GUI session profile' if args.motion_profile_b64 else 'Pi config',
              configured_rest_lengths_mm=configured_references, axes=[{'port': a.port, 'device_id': a.device_id,
              'rest_length_mm': a.rest_length_mm, 'usb_present': Path(a.port).exists()} for a in cfg.selected],
              host='pi',
              message='Read-only configuration check; motors and camera were not opened')
         return 0
+    if not drive_match:
+        raise RuntimeError('The Pi rig/actuation.json or rig/spool.json differs from the workstation copy '
+                           f'({pi_hash} here, {args.expect_drive_hash} there). Run spirob-pi deploy; motors not opened.')
     for axis in cfg.selected:
         if not os.access(axis.port, os.R_OK | os.W_OK):
             raise RuntimeError(f'Motor USB unavailable: {axis.port}. Check the adapter and the dialout group on the Pi.')

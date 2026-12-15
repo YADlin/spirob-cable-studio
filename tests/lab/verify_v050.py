@@ -24,7 +24,7 @@ from spirob.sim.measurement import measure
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QMessageBox
 
-config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 engine=Comparator(config,fit)
 packet=recorded_packet(config,2)
 import base64

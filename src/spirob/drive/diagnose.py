@@ -43,7 +43,7 @@ def run(config_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', type=Path, default=Path(__file__).resolve().parents[3]/'config.json')
+    parser.add_argument('--config', type=Path, default=Path(__file__).resolve().parents[3]/'rig')
     args = parser.parse_args()
     try:
         return run(args.config)

@@ -21,7 +21,7 @@ from spirob.camera.capture import LiveCameraService
 from spirob.camera.server import add_observer
 from spirob.camera.service import SyntheticCamera,serve
 from spirob.camera.client import CameraClient
-config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 
 # This formerly returned numpy.bool_, which broke the live JSON log after 2 s.
 model=Comparator(config,fit)

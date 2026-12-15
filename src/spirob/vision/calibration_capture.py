@@ -21,6 +21,7 @@ no torque), shows the live view and guides three steps:
 Photos are the camera's own JPEGs, saved unchanged. At the end it prints the
 `spirob_identify calibrate` command.
 """
+from spirob.paths import RIG_LOCAL
 import argparse
 import base64
 import json
@@ -230,14 +231,15 @@ class CaptureGuide:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True, help='folder for the photos (new or empty)')
-    ap.add_argument('--rig', default='rig.local.json')
+    ap.add_argument('--rig', default=str(RIG_LOCAL))
     args = ap.parse_args()
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtGui import QImage, QPixmap, QKeySequence, QShortcut
     from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
     from spirob.pi.connection import CameraSetupSession, camera_get
     rig = json.loads(Path(args.rig).read_text())
-    setup = json.loads(Path('lab.local.json').read_text()).get('comparison_setup', {})
+    from spirob.rig import setup as rig_setup
+    setup = rig_setup()['camera']['image_to_model']
     hint = [setup.get('translation_x_px', 640), setup.get('translation_y_px', 160)]
     guide = CaptureGuide(args.out, line_hint=hint)
     app = QApplication([])

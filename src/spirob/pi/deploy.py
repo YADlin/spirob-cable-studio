@@ -21,13 +21,13 @@ import subprocess
 import tarfile
 from datetime import datetime, timezone
 
-from spirob.paths import LAB_DEFAULTS, LAB_LOCAL, PACKAGE, REPO, RIG, RIG_LOCAL, data_root
+from spirob.paths import PACKAGE, REPO, RIG, RIG_LOCAL, data_root
 from spirob.pi.connection import remote_command
 from spirob.pi.hosts import is_pi, remote_section, RETIRED
 
 # The part of the repository the Pi runs: no GUI, no MuJoCo.
 PI_PACKAGES = ('pi', 'camera', 'drive')
-PI_MODULES = ('__init__.py', 'paths.py')
+PI_MODULES = ('__init__.py', 'paths.py', 'rig.py')
 PI_RIG_FILES = ('actuation.json', 'spool.json', 'setup.json')
 REQUIREMENTS = REPO / 'requirements-pi.txt'
 
@@ -77,10 +77,11 @@ def pi_deploy(rig):
              f'cd {root}/src && {python} -m spirob.pi.camera_maintenance --rig {root}/rig.local.json --stop; '
              f'elif [ -x {python} ] && [ -f {root}/lab/camera_maintenance.py ]; then '
              f'cd {root}/lab && {python} camera_maintenance.py --rig {root}/lab/rig.local.json --stop; fi')
-    # Code from before the reorganisation is moved aside, not deleted.
+    # Code and the single-file motor config.json from before the reorganisation are moved
+    # aside, not deleted: rig/actuation.json and rig/spool.json replace that config.json.
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    ssh(rig, f'cd {root} 2>/dev/null && for old in lab spirob_cable spirob_experiment; do '
-             f'if [ -d "$old" ]; then mkdir -p retired_{stamp} && mv "$old" retired_{stamp}/; fi; done; true')
+    ssh(rig, f'cd {root} 2>/dev/null && for old in lab spirob_cable spirob_experiment config.json; do '
+             f'if [ -e "$old" ]; then mkdir -p retired_{stamp} && mv "$old" retired_{stamp}/; fi; done; true')
     subprocess.run(['ssh', '-T', '-o', 'ConnectTimeout=10', rig['ssh_host'],
                     f'mkdir -p {root} && rm -rf {root}/src/spirob && tar -xzf - -C {root}'],
                    input=pi_bundle(), check=True)
@@ -91,18 +92,6 @@ def pi_deploy(rig):
     pi_token(rig)
     print('Deployed the runtime and rig/{actuation,spool,setup}.json to', pi['root'], 'on', rig['ssh_host'])
     print('Next: spirob-pi check')
-
-
-def lab_profile():
-    """The motion profile the Lab would send: rig/setup.json, else the Lab settings."""
-    setup = RIG / 'setup.json'
-    if setup.is_file():
-        return json.loads(setup.read_text()).get('motion')
-    profile = None
-    for path in (LAB_DEFAULTS, LAB_LOCAL):
-        if path.is_file():
-            profile = json.loads(path.read_text()).get('motion_profile', profile)
-    return profile
 
 
 def main():
@@ -134,11 +123,9 @@ def main():
         print('Model XML check:\n  ' + '\n  '.join(model_lines))
         if not model_ok:
             print('WARNING: the model XML does not match the horizontal rig.')
-        extra = []
-        profile = lab_profile()
-        if profile:
-            from spirob.pi.motion_profile import encode_profile
-            extra = ['--motion-profile-b64', encode_profile(profile)]
+        from spirob.pi.motion_profile import encode_profile
+        from spirob.rig import drive_hash, setup
+        extra = ['--motion-profile-b64', encode_profile(setup()['motion']), '--expect-drive-hash', drive_hash()]
         ssh(rig, remote_command(rig, 'actuation.py', '--check-only', *extra))
     elif args.command == 'fetch':
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', args.session):

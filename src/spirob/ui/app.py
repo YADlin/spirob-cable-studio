@@ -4,7 +4,8 @@ import json
 import os
 from pathlib import Path
 
-from spirob.paths import LAB_DEFAULTS, LAB_LOCAL, REPO, RIG_LOCAL
+from spirob.paths import REPO, RIG_LOCAL
+from spirob.rig import lab_config
 
 
 def main():
@@ -17,11 +18,8 @@ def main():
     if not args.demo and not rig_path.is_file():
         raise SystemExit(f'First run: copy rig.local.example.json to {RIG_LOCAL} and fill in the Pi address.')
     from spirob.ui.interface import QApplication, Window
-    config = json.loads(LAB_DEFAULTS.read_text())
-    if LAB_LOCAL.is_file():
-        preferences=json.loads(LAB_LOCAL.read_text())
-        for key in ('theme','comparison_setup','analysis_mode','motion_profile','vision_method','marker_base_px'):
-            if key in preferences:config[key]=preferences[key]
+    # Tool defaults, then the rig inputs (rig/setup.json), then this machine's preferences.
+    config = lab_config()
     if args.demo:
         # The bundled photographs belong to the previous robot, not the new XML.
         config.update(model='rig/model/v1_20261013/spirob_robot.xml',fit='demo/pilot_fit.json')

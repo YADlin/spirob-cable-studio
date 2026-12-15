@@ -12,10 +12,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 from spirob.sim.model import SpiRobModel
 from spirob.sim.fitting import predict
-from spirob.paths import LAB_DEFAULTS, REPO
+from spirob.paths import REPO
+from spirob.rig import lab_config
 
 # The pilot photographs belong to the v1 model.
-config = dict(json.loads(LAB_DEFAULTS.read_text()), model=str(REPO/'rig/model/v1_20261013/spirob_robot.xml'))
+config = dict(lab_config(local=False), model=str(REPO/'rig/model/v1_20261013/spirob_robot.xml'))
 fit = json.loads((REPO/'demo/pilot_fit.json').read_text())
 observations = json.loads((REPO/'demo/pilot_observations.json').read_text())['observations']
 model = SpiRobModel(config['model'])

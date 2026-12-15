@@ -30,7 +30,7 @@ def rejected(fn):
 
 
 def main():
-    cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path(cfg['fit']).read_text())
+    cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path(cfg['fit']).read_text())
     profile=cfg['motion_profile'];rests=profile['rest_lengths_mm'];mean=sum(rests)/2
     bounds=[[r-1,r+1] for r in rests];speeds=[10.,20.]
     rows=random_plan(profile,'Mixed',bounds,speeds,8,912,mean,False,[-1,1])

@@ -68,7 +68,7 @@ from spirob.campaign.storage import CampaignStore
 from spirob.analysis.campaign_fit import fit_campaign
 from spirob.analysis.campaign_dots import measure_campaign_dots
 from spirob.ui.interface import Window,QApplication,recorded_packet
-cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']=XML
+cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']=XML
 fit=json.loads(Path('rig/calibration/new_model_initial.json').read_text());engine=Comparator(cfg,fit)
 def row(x=0):return dict(mode='Difference',x=x,y=227.353,s1=1,s2=1,steps=1,label='dots')
 def recorded(step,D):

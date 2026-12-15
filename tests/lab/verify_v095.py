@@ -25,7 +25,7 @@ try:
     assert np.allclose(m.jnt_stiffness[1:],k) and np.allclose(m.dof_damping[1:],d) and m.jnt_stiffness[0]==100
     assert XML.read_text().count('<joint')==custom.read_text().count('<joint')
     model=SpiRobModel(custom);assert not model.xml_exponential
-    cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']=str(custom);cfg.pop('comparison_setup',None)
+    cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']=str(custom);cfg.pop('comparison_setup',None)
     fit=json.loads(Path('rig/calibration/new_model_initial.json').read_text())
     e=Comparator(cfg,fit)
     assert e.p['stiffness_profile']=='xml' and np.allclose(e.model.m.jnt_stiffness[1:],k) and np.allclose(e.model.m.dof_damping[1:],d)

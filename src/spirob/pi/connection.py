@@ -16,7 +16,9 @@ import time
 import tempfile
 import uuid
 from spirob.pi.run_storage import write_json, endpoint
-from spirob.pi.hosts import is_pi, remote_section
+from spirob.pi.hosts import remote_section
+from spirob.pi.motion_profile import encode_profile
+from spirob.rig import drive_hash
 from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler
 
@@ -122,7 +124,8 @@ class WorkstationSession:
         self.update_journal(remote_started=True)
         self.control = subprocess.Popen(common + [self.rig['ssh_host'], remote_command(self.rig, 'actuation.py',
             '--max-seconds', str(self.max_seconds), '--difference-limit-mm', str(self.difference_limit_mm),
-            *(['--motion-profile-b64', __import__('motion_profile').encode_profile(self.motion_profile)] if self.motion_profile else []))],
+            *(['--motion-profile-b64', encode_profile(self.motion_profile)] if self.motion_profile else []),
+            '--expect-drive-hash', drive_hash())],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr, text=True, bufsize=1)
         threading.Thread(target=self._read, daemon=True).start()
         threading.Thread(target=self._heartbeat, daemon=True).start()

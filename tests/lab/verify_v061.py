@@ -5,6 +5,7 @@ Uses synthetic image features, recorded frames and offscreen Qt. No hardware.
 import base64
 import copy
 import json
+import _scratch_rig  # noqa: F401  (before spirob: never the real rig/)
 from spirob.paths import LAB_LOCAL
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ from spirob.ui.point_inspector import PointInspector
 from spirob.sim.measurement import measure
 from PySide6.QtWidgets import QMessageBox
 
-config = dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml')
+config = dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml')
 fit = json.loads(Path('demo/pilot_fit.json').read_text())
 for name in ('model', 'session'): config[name] = str(ROOT/config[name])
 out = Path('/tmp/spirob-v061-verification'); out.mkdir(exist_ok=True)
@@ -155,9 +156,11 @@ try:
     until(lambda:window.latest and window.latest.get('result') and not window.pending_comparison_change)
     assert window.preview.tracker.profile['calibration_id']==profile['calibration_id']
     with tempfile.TemporaryDirectory() as tmp:
-        os.chdir(tmp);window.save_preferences(True)
-        settings=json.loads(LAB_LOCAL.read_text())
-        restored=Comparator(dict(config,comparison_setup=settings['comparison_setup']),fit)
+        os.chdir(tmp);window.demo=False;window.save_preferences(True);window.demo=True
+        from spirob.rig import lab_config
+        saved=lab_config()['comparison_setup']
+        assert saved['pixels_per_m']==window.comparison_setup['pixels_per_m']   # rig/setup.json
+        restored=Comparator(dict(config,comparison_setup=saved),fit)
         assert restored.profile['calibration_points_px'][first['id']]==clicked
     os.chdir(ROOT)
     inspector.grab().save(str(out/'inspector.png'));window.grab().save(str(out/'window.png'))

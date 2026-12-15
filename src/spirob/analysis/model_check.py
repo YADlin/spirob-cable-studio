@@ -54,15 +54,16 @@ def check_model(xml, settings=None):
 
 
 def check_config(config_path=None):
-    from spirob.paths import LAB_DEFAULTS, REPO
-    config = json.loads(Path(config_path or LAB_DEFAULTS).read_text())
+    from spirob.paths import REPO
+    from spirob.rig import lab_config
+    config = json.loads(Path(config_path).read_text()) if config_path else lab_config(local=False)
     return check_model(REPO / config['model'], config.get('model_check'))
 
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:
-        from spirob.paths import LAB_DEFAULTS
-        cfg = json.loads(LAB_DEFAULTS.read_text())
+        from spirob.rig import setup
+        cfg = {'model_check': setup()['robot']['table']}
         ok, lines = check_model(sys.argv[1], cfg.get('model_check'))
     else:
         ok, lines = check_config()

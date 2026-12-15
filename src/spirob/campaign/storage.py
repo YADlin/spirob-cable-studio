@@ -32,6 +32,15 @@ def atomic(path,data):
     tmp.replace(path)
 
 
+def rig_snapshot():
+    """The rig inputs at campaign start (motors, spool, setup, camera calibration), frozen with the record."""
+    try:
+        from spirob.rig import snapshot
+        return snapshot()
+    except (OSError, ValueError, KeyError) as exc:
+        return {'error': f'rig inputs unavailable: {exc}'}
+
+
 class CampaignStore:
     def __init__(self,root,recover=True):
         self.root=Path(root).resolve();self.lock=threading.RLock()
@@ -55,6 +64,7 @@ class CampaignStore:
             session=item['packet']['session'],state='collecting',reason='',mode=mode,plan=plan,rows=rows,
             config=cfg,fit=fixed,d2=item['d2'],poses=[],image_bytes=0,budget_bytes=int(budget_mib*1048576),
             model_hashes={p.relative_to(root).as_posix():digest(p.read_bytes()) for p in (root/'model').rglob('*') if p.is_file()},
+            rig=rig_snapshot(),
             retention='Owned by the session. Save / Discard is decided after disconnect; interrupted runs remain pending.',
             settling='Target arrival within 0.5 mm, encoder range at most 0.15 mm over 2 seconds, plus the chosen dwell. '
                      'Encoder hold alone does not prove absence of physical vibration. Review the retained photograph.')

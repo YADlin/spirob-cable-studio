@@ -28,7 +28,7 @@ def rejected(fn):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--motor-source',default='src');args=parser.parse_args()
     sys.path.insert(0,str(Path(args.motor_source).resolve()))
-    cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path(cfg.get('fit','rig/calibration/new_model_initial.json')).read_text())
+    cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path(cfg.get('fit','rig/calibration/new_model_initial.json')).read_text())
     model=SpiRobModel(cfg['model']);p=model_profile(model);rests=p['rest_lengths_mm']
     assert model.m.njnt==21 and np.allclose(model.neutral_lengths*1000,227.353314410471)
     assert np.allclose(model.m.actuator_ctrlrange,[[.15,.3],[.15,.3]])

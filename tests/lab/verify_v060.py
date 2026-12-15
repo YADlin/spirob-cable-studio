@@ -7,6 +7,7 @@ import base64
 import copy
 import io
 import json
+import _scratch_rig  # noqa: F401  (before spirob: never the real rig/)
 from spirob.paths import LAB_LOCAL
 import os
 from pathlib import Path
@@ -36,7 +37,7 @@ from spirob.camera.capture import LiveCameraService
 from spirob.camera.server import add_observer
 from spirob.camera.service import SyntheticCamera,serve
 
-config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 for name in ('model','session'):config[name]=str(ROOT/config[name])
 out=Path('/tmp/spirob-v060-verification');out.mkdir(exist_ok=True)
 # A bent polyline with genuinely rigid links. Unlike fixed arc distances, chord
@@ -179,9 +180,13 @@ try:
     check=Comparator(config,fit);check.set_setup(after)
     assert np.allclose(check.joint_preview()['base_px'],[dialog.x.value(),dialog.y.value()],atol=.01)
     with tempfile.TemporaryDirectory() as tmp:
-        os.chdir(tmp);inspector.save_profile_button.click()
-        preferences=json.loads(LAB_LOCAL.read_text())
-        reloaded=Comparator(dict(config,comparison_setup=preferences['comparison_setup']),fit)
+        # Saved as the live Lab saves (the demo never writes rig/): alignment to rig/setup.json,
+        # joint profile to lab.local.json. Read back the way the next launch reads it.
+        os.chdir(tmp);window.demo=False;inspector.save_profile_button.click();window.demo=True
+        from spirob.rig import lab_config
+        saved=lab_config()['comparison_setup']
+        assert json.loads(LAB_LOCAL.read_text())['joint_profile']['kind']=='rigid_links'
+        reloaded=Comparator(dict(config,comparison_setup=saved),fit)
         assert reloaded.profile['kind']=='rigid_links'
     os.chdir(ROOT)
     dialog.close();inspector.grab().save(str(out/'inspector.png'));inspector.close()

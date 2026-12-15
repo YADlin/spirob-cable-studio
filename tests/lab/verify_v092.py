@@ -16,7 +16,7 @@ from spirob.analysis.comparator import Comparator,inputs_at
 from spirob.ui.interface import Window,QApplication,recorded_packet
 from spirob.sim.fitting import predict
 
-cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']='rig/model/v1_20261013/spirob_robot.xml'
+cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']='rig/model/v1_20261013/spirob_robot.xml'
 fit=json.loads(Path('demo/pilot_fit.json').read_text());engine=Comparator(cfg,fit)
 def row(mode='Difference',x=0,y=220):return dict(mode=mode,x=x,y=y,s1=1,s2=1,steps=1,label='test')
 def recorded(step):

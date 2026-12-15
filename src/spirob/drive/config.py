@@ -12,6 +12,9 @@ class RigSettings:
 
     @classmethod
     def load(cls, path):
+        if Path(path).is_dir():   # the rig/ folder: actuation.json + spool.json + setup.json
+            from spirob.rig import drive_settings
+            return drive_settings(path)
         data = json.loads(Path(path).read_text())
         if 'axes' not in data:  # Import the working single-motor v1/v2 config.
             allowed = {f.name for f in fields(Settings)}
@@ -45,6 +48,9 @@ class RigSettings:
                 'axes': [asdict(a) for a in self.axes]}
 
     def save(self, path):
+        if Path(path).is_dir():
+            from spirob.rig import save_drive_settings
+            return save_drive_settings(self, path)
         path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_suffix(path.suffix+'.tmp')
         temp.write_text(json.dumps(self.data(), indent=2)+'\n'); temp.replace(path)

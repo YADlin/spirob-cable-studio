@@ -13,8 +13,9 @@ from .session import Session
 
 
 def resolve_config(path):
-    from spirob.paths import LAB_DEFAULTS, REPO
-    config = json.loads(Path(path or LAB_DEFAULTS).read_text())
+    from spirob.paths import REPO
+    from spirob.rig import lab_config
+    config = json.loads(Path(path).read_text()) if path else lab_config(local=False)
     return config, REPO / config['model'], REPO / config['session']
 
 

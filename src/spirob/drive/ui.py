@@ -22,7 +22,7 @@ from .review import load_runs
 from .analysis import plot_series, measured_circumference
 from .theme import apply_theme
 
-from spirob.paths import REPO as ROOT, data_root
+from spirob.paths import REPO as ROOT, RIG, data_root
 
 
 def label(text='', wrap=False):
@@ -45,7 +45,7 @@ def scroll(widget):
 
 
 class Studio(Q.QMainWindow):
-    def __init__(self, demo=False, config_path=ROOT/'config.json', log_root=None):
+    def __init__(self, demo=False, config_path=RIG, log_root=None):
         apply_theme(Q.QApplication.instance())
         super().__init__(); self.demo=demo; self.config_path=Path(config_path); self.log_root=Path(log_root) if log_root else data_root()/'motor_logs'
         self.worker=None; self.messages=queue.Queue(); self.pending=False; self.closing=False
@@ -571,7 +571,7 @@ class Studio(Q.QMainWindow):
 
 def main():
     parser=argparse.ArgumentParser(description='SpiRob one/two cable research workstation')
-    parser.add_argument('--demo',action='store_true'); parser.add_argument('--config',type=Path,default=ROOT/'config.json')
+    parser.add_argument('--demo',action='store_true'); parser.add_argument('--config',type=Path,default=RIG,help='rig/ folder (actuation.json + spool.json), or an old config.json')
     parser.add_argument('--import-config',type=Path); args=parser.parse_args()
     if args.import_config:
         if args.demo: parser.error('Import hardware settings separately from demo')

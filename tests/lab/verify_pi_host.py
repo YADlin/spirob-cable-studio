@@ -71,10 +71,6 @@ with tempfile.TemporaryDirectory() as scratch:
     (root/'rig.local.json').write_text(json.dumps(rig))
     (root/'token.txt').write_text(secrets.token_hex(32))
     (root/'data').mkdir()
-    config = json.loads((REPO/'config.example.json').read_text())
-    for axis, device in zip(config['axes'], (5, 7)):
-        axis.update(device_id=device, payout_sign=1, rest_length_mm=220.0, diameter_basis='core')
-    (root/'config.json').write_text(json.dumps(config))
 
     # -m from root/src: the bundle's own code runs, not the workstation's installed copy.
     run = lambda module, *args, **kw: subprocess.run(
@@ -85,6 +81,17 @@ with tempfile.TemporaryDirectory() as scratch:
     check('Read-only motor check works on the Pi layout',
           reply.get('type') == 'check' and reply.get('host') == 'pi'
           and [a['device_id'] for a in reply.get('axes', [])] == [5, 7], result.stdout + result.stderr)
+    from spirob.rig import drive_hash
+    check('The Pi reads its motor settings from the deployed rig/ files',
+          reply.get('drive_hash') == drive_hash(root/'rig') and reply.get('drive_hash_matches') is True,
+          reply)
+    result = run('spirob.pi.actuation', '--check-only', '--expect-drive-hash', '0000000000000000')
+    reply = json.loads(result.stdout.strip().splitlines()[-1]) if result.stdout.strip() else {}
+    check('A Pi whose rig files differ from the workstation says so', reply.get('drive_hash_matches') is False, reply)
+    result = run('spirob.pi.actuation', '--expect-drive-hash', '0000000000000000', input='')
+    reply = json.loads(result.stdout.strip().splitlines()[-1]) if result.stdout.strip() else {}
+    check('...and refuses to open the motors', reply.get('type') == 'startup_failed'
+          and 'spirob-pi deploy' in reply.get('message', ''), reply)
 
     result = run('spirob.pi.camera_maintenance')
     check('Camera status reports an idle Pi cleanly', result.returncode == 0 and 'No camera service' in result.stdout,

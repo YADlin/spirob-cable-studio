@@ -19,7 +19,7 @@ from spirob.sim.fitting import predict
 from spirob.sim.model import SpiRobModel
 
 XML='rig/model/v1_20261013/spirob_robot.xml'
-cfg=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']=XML
+cfg=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');cfg['model']=XML
 fit=json.loads(Path('rig/calibration/new_model_initial.json').read_text());engine=Comparator(cfg,fit)
 def row(x=0):return dict(mode='Difference',x=x,y=227.353,s1=1,s2=1,steps=1,label='syn')
 def recorded(step):

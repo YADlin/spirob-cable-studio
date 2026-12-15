@@ -4,7 +4,6 @@ The identifier reads campaigns through the Lab's CampaignStore so there is one d
 path. Only read-only entry points are used: CampaignStore(..., recover=False) never
 writes, and nothing here imports the Lab's hardware or GUI modules.
 """
-import json
 import subprocess
 
 from spirob.analysis.cmaes import minimize as cma_minimize
@@ -14,12 +13,9 @@ from spirob.paths import REPO, RIG
 LAB = REPO   # the repository root (kept under its old name for the fit reports)
 
 
-def rig_setup():
-    """rig/setup.json: model, camera placement, image-to-model mapping, motion profile."""
-    return json.loads((RIG / 'setup.json').read_text())
+from spirob.rig import model_xml, setup as rig_setup  # noqa: E402
 
-
-DEFAULT_XML = RIG / rig_setup()['robot']['model']
+DEFAULT_XML = model_xml()
 
 
 def git_state():

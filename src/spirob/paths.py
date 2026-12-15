@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-RIG = REPO / 'rig'
+RIG = Path(os.environ.get('SPIROB_RIG', REPO / 'rig'))   # tests use a scratch copy
 RIG_LOCAL = REPO / 'rig.local.json'
 LAB_LOCAL = Path(os.environ.get('SPIROB_LAB_LOCAL', REPO / 'lab.local.json'))   # tests point it elsewhere
 PACKAGE = Path(__file__).resolve().parent

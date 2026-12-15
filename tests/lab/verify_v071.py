@@ -23,7 +23,7 @@ from spirob.analysis.comparator import Comparator
 from PySide6.QtGui import QImage
 
 app=QApplication([])
-config=dict(json.loads(Path('src/spirob/ui/lab_defaults.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
+config=dict(json.loads(Path('tests/lab/lab_config_v1.json').read_text()),model='rig/model/v1_20261013/spirob_robot.xml');fit=json.loads(Path('demo/pilot_fit.json').read_text())
 out=Path('/tmp/spirob-v071-verification');out.mkdir(exist_ok=True)
 
 def until(predicate,seconds=8):
