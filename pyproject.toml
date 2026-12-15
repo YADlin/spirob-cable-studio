@@ -1,20 +1,68 @@
 [project]
-name = "spirob-cable-studio"
-version = "3.1.0"
-description = "One- and two-cable control and research workstation"
-requires-python = ">=3.12,<3.14"
+name = "spirob"
+version = "4.0.0"
+description = "SpiRob two-cable rig: motor control, the Lab (campaigns, vision), and live-to-sim fitting"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# The Raspberry Pi installs only these plus the `pi` extra (see requirements-pi.txt).
 dependencies = [
-  "PySide6==6.8.3",
-  "pyqtgraph==0.13.7",
-  "numpy==2.2.6",
+  "numpy==2.5.3",
   "pymodbus==3.11.3",
   "pyserial==3.5",
 ]
 
 [project.optional-dependencies]
-capture = [
-    "opencv-python-headless==4.11.0.86",
+# The Pi: motor drives and the camera service. No GUI, no MuJoCo.
+pi = [
+  "opencv-python-headless==5.0.0.93",
+]
+# spirob-motor: the direct-serial bench UI.
+motor = [
+  "PySide6==6.8.3",
+  "pyqtgraph==0.13.7",
+]
+# spirob-lab: the Lab window, campaigns, vision and analysis.
+lab = [
+  "PySide6==6.8.3",
+  "pyqtgraph==0.13.7",
+  "mujoco==3.8.1",
+  "scipy==1.18.1",
+  "Pillow==12.3.0",
+  "matplotlib==3.11.2",
+  "opencv-python-headless==5.0.0.93",
+  "scikit-image==0.26.0",
+]
+# spirob-fit: CMA-ES identification on the GPU (MuJoCo-Warp); falls back to the CPU engine.
+# Same physics versions as spirob-mjlab, so a fitted XML behaves the same in the RL environment.
+fit = [
+  "mujoco==3.8.1",
+  "mujoco-warp==3.8.1",
+  "warp-lang==1.14.0",
+  "scipy==1.18.1",
+  "Pillow==12.3.0",
+  "matplotlib==3.11.2",
+  "opencv-python-headless==5.0.0.93",
+  "scikit-image==0.26.0",
 ]
 
+[project.scripts]
+spirob-lab = "spirob.ui.app:main"
+spirob-fit = "spirob.identify.__main__:cli"
+spirob-pi = "spirob.pi.deploy:run"
+spirob-motor = "spirob.drive.ui:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spirob"]
+
 [tool.uv]
-package = false
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
