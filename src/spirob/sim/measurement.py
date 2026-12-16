@@ -11,11 +11,32 @@ from scipy.ndimage import gaussian_filter1d
 from skimage.morphology import skeletonize
 
 
+# The silhouette settings (ROI, base seed, tail distances, thresholds) were drawn on
+# 1920 x 1080 frames. Other 16:9 sizes are the same view scaled, so scale the settings.
+REFERENCE_SIZE = (1920, 1080)
+SCALED_SETTINGS = ('smooth_sigma_px', 'max_tip_extension_px')  # closing stays full size: thin joints break at 720p
+
+
+def scaled_settings(shape, config):
+    height, width = shape
+    ref_w, ref_h = config['live'].get('reference_size_px', REFERENCE_SIZE)
+    if abs(width/height - ref_w/ref_h) > .01:
+        raise ValueError(f'Frame is {width} x {height}; the vision settings need a {ref_w}:{ref_h} '
+                         'view. Review alignment before scoring.')
+    s = width/ref_w
+    settings = dict(config['vision']['settings'])
+    for key in SCALED_SETTINGS:
+        settings[key] = settings[key]*s
+    live = dict(config['live'], scale=s,
+                roi_polygon_px=(np.asarray(config['live']['roi_polygon_px'], float)*s).round().tolist(),
+                root_seed_px=(np.asarray(config['live']['root_seed_px'], float)*s).tolist(),
+                tail_distance_px=(np.asarray(config['live']['tail_distance_px'], float)*s).tolist())
+    return settings, live
+
+
 def measure(image, config):
     rgb = image if isinstance(image, np.ndarray) else np.array(Image.open(io.BytesIO(image)).convert('RGB'))
-    if rgb.shape[:2] != (1080, 1920):
-        raise ValueError('Calibration expects native 1920 x 1080 frames; review alignment before scoring.')
-    settings, live = config['vision']['settings'], config['live']
+    settings, live = scaled_settings(rgb.shape[:2], config)
     r, g, b = np.moveaxis(rgb.astype(np.int16), 2, 0)
     roi = np.zeros(r.shape, np.uint8)
     cv2.fillPoly(roi, [np.array(live['roi_polygon_px'], np.int32)], 1)
@@ -26,11 +47,11 @@ def measure(image, config):
     root = np.array(live['root_seed_px'])
     candidates = []
     for label in range(1, count):
-        if stats[label, cv2.CC_STAT_AREA] < 1000:
+        if stats[label, cv2.CC_STAT_AREA] < 1000*live['scale']**2:
             continue
         yy, xx = np.where(labels == label)
         candidates.append((np.min((xx-root[0])**2 + (yy-root[1])**2), label))
-    if not candidates or min(candidates)[0] > 80**2:
+    if not candidates or min(candidates)[0] > (80*live['scale'])**2:
         raise ValueError('No robot component near the fixed base seed.')
     label = min(candidates)[1]
     mask = labels == label
@@ -60,7 +81,7 @@ def measure(image, config):
         indices.append(end)
         end = previous[end]
     path = gaussian_filter1d(xy[indices[::-1]].astype(float), settings['smooth_sigma_px'], axis=0, mode='nearest')
-    if len(path) < 100:
+    if len(path) < 100*live['scale']:
         raise ValueError('Robot centreline too short.')
     tangent = path[-1] - path[-min(45, len(path))]
     tangent /= np.linalg.norm(tangent)
@@ -68,14 +89,14 @@ def measure(image, config):
     for distance in np.arange(.5, settings['max_tip_extension_px'], .5):
         point = path[-1] + tangent * distance
         x, y = np.round(point).astype(int)
-        if not (0 <= x < 1920 and 0 <= y < 1080 and mask[y, x]):
+        if not (0 <= x < rgb.shape[1] and 0 <= y < rgb.shape[0] and mask[y, x]):
             break
         extension.append(point)
     if extension:
         path = np.vstack([path, extension])
     arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     tails = np.array(live['tail_distance_px'])
-    if arc[-1] < max(tails) + 50 or arc[-1] > 1400:
+    if arc[-1] < max(tails) + 50*live['scale'] or arc[-1] > 1400*live['scale']:
         raise ValueError('Implausible centreline length; inspect the mask/ROI.')
     points = np.c_[np.interp(arc[-1]-tails, arc, path[:, 0]), np.interp(arc[-1]-tails, arc, path[:, 1])]
     return rgb, {'points_px': points.tolist(), 'tail_distance_px': tails.tolist(),

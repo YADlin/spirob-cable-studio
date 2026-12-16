@@ -166,7 +166,8 @@
       49.56521739130437,
       20.0
     ],
-    "poll_hz": 15,
+    "poll_hz": 8,
+    "fetch_timeout_s": 3.0,
     "max_age_s": 1.0,
     "max_input_gap_s": 0.65,
     "settle_window_s": 2.0,

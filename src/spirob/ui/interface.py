@@ -84,9 +84,16 @@ class Preview(QThread):
         while not self.stop.is_set():
             began = time.monotonic()
             try:
-                packet = camera_get(self.session.url, self.session.token, '/packet', timeout=1)
+                # A slow frame is still worth waiting for: abandoning it after 1 s threw the
+                # transfer away and the next request queued behind it on the same tunnel.
+                packet = camera_get(self.session.url, self.session.token, '/packet',
+                                    timeout=self.config['live'].get('fetch_timeout_s', 3.))
                 if 'image_b64' in packet:
                     transport = time.monotonic()-began
+                    # Report the frame to the Pi from this thread, not after the display queue:
+                    # a busy GUI must not look like a lost camera and stop the motors.
+                    if not self.demo and hasattr(self.session, 'preview_received'):
+                        self.session.preview_received(packet['frame_age_s'] + transport)
                     packet['frame_age_s'] += transport
                     packet['motor_age_s'] = [None if x is None else x+transport for x in packet['motor_age_s']]
                     rgb = np.array(Image.open(io.BytesIO(base64.b64decode(packet['image_b64']))).convert('RGB'))

@@ -115,7 +115,8 @@ class WorkstationSession:
         self.last_ui = time.monotonic()
 
     def preview_received(self, age):
-        self.last_preview = time.monotonic() - max(0., age)
+        # Called from the video reader and the display; an older frame never moves it back.
+        self.last_preview = max(self.last_preview, time.monotonic() - max(0., age))
 
     def connect(self):
         """Start camera service and WSL owner. Neither operation enables motors."""

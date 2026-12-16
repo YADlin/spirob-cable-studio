@@ -1,5 +1,14 @@
 # Changes
 
+## 4.1.1: steadier Lab connection, vision at 720p (2026-12-16)
+
+- The Lab's camera feed waits up to 3 s for a slow frame instead of dropping it after 1 s,
+  asks for 8 frames a second instead of 15, and tells the Pi a frame arrived as soon as it is
+  read rather than after the display. A short tunnel delay no longer stops a campaign.
+  The Pi's own 2 s camera safety stop is unchanged.
+- Image scoring works on the Pi's 1280 x 720 frames. The silhouette settings drawn on
+  1920 x 1080 frames are scaled to the frame size; other aspect ratios are refused.
+
 ## 4.1.0: speed ceiling from rig/setup.json (2026-12-15)
 
 - `motion.max_speed_mm_s` in `rig/setup.json` is now the one cable speed ceiling for the Lab,
